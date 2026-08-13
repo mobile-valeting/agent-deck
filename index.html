@@ -525,6 +525,7 @@
   --accent:#4fe9ff; --accent-2:#8ff2ff; --accent-deep:#1c9fc0; --accent-sft:rgba(79,233,255,.12);
   --glow:0 0 20px rgba(79,233,255,.4);
   --danger:#cf1626; --danger-sft:rgba(207,22,38,.14);
+  --gold:#e8b33a;   /* Stark-energy warning tier: hotter than fine, cooler than critical */
   --border:rgba(120,200,255,.10); --border-2:rgba(120,200,255,.20);
   --graph:#4fe9ff; --graph-a:rgba(79,233,255,.26); --graph-b:rgba(79,233,255,.02);
 }
@@ -681,6 +682,136 @@ body::after{ width:64vw; height:64vw; max-width:360px; max-height:360px; bottom:
 .pager::-webkit-scrollbar{ display:none; }
 #view-deck, #view-biz, #view-out{ flex:0 0 100%; min-width:100%; scroll-snap-align:center; scroll-snap-stop:always; display:flex !important; }
 #view-out{ flex-direction:column; gap:14px; }
+
+/* ===== Hardware (the Mint laptop) =====
+   De-boxed on purpose: the machine name, verdict and stat row sit straight on
+   the canvas, and only the process log keeps a surface. Glow is reserved for the
+   live/offline dot and a critical flag — everything else stays quiet. */
+.hwhead{ display:flex; align-items:baseline; gap:9px; padding:2px 4px 0; }
+.hwhead .hwn{ font-size:17px; font-weight:750; letter-spacing:-.3px; }
+.hwhead .hwr{ font-size:11px; color:var(--ink-mut); }
+.hwhead .hwage{ margin-left:auto; font-family:var(--mono); font-size:9.5px; letter-spacing:.6px; color:var(--ink-mut); }
+.hwdot{ width:9px; height:9px; border-radius:50%; background:var(--ink-mut); flex:0 0 auto; align-self:center; }
+.hwdot.up{ background:var(--good); box-shadow:0 0 10px rgba(52,224,140,.65),0 0 0 4px rgba(52,224,140,.10); }
+.hwdot.down{ background:var(--danger); box-shadow:0 0 10px rgba(207,22,38,.6),0 0 0 4px rgba(207,22,38,.12); }
+.hwdot.stale{ background:var(--gold,#e8b33a); box-shadow:0 0 8px rgba(232,179,58,.5); }
+
+/* verdict line — the "what do I do next" answer, deliberately loud */
+.hwrec{ padding:11px 13px; border-radius:var(--r-ctl); border:1px solid var(--border);
+  background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 45%),var(--bg1); }
+.hwrec .rh{ font-size:13.5px; font-weight:680; letter-spacing:-.1px; }
+.hwrec .rd{ font-size:11.5px; color:var(--ink-2); margin-top:3px; line-height:1.45; }
+.hwrec.act{ border-color:rgba(207,22,38,.42); background:var(--danger-sft); }
+.hwrec.act .rh{ color:#ff5566; }
+.hwrec.busy{ border-color:rgba(79,233,255,.34); background:var(--accent-sft); }
+.hwrec.busy .rh{ color:var(--accent); }
+.hwrec .rk{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase;
+  color:var(--ink-mut); display:block; margin-bottom:5px; }
+
+/* stat row — numbers are mono, labels are not */
+.hwstat{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.hwstat .hb{ background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 42%),var(--bg1);
+  border:1px solid var(--border); border-radius:var(--r-ctl); padding:10px 9px 9px; text-align:left; }
+.hwstat .hv{ font-family:var(--mono); font-size:17px; font-weight:650; letter-spacing:-.4px; font-variant-numeric:tabular-nums; }
+.hwstat .hv small{ font-size:10px; color:var(--ink-mut); font-weight:500; margin-left:1px; }
+.hwstat .hk{ font-size:9.5px; letter-spacing:.3px; color:var(--ink-mut); margin-top:3px; }
+.hwstat .hv.warm{ color:var(--gold,#e8b33a); } .hwstat .hv.hot{ color:var(--danger); }
+.hwstat .hv.good{ color:var(--good); }
+.hwbar{ height:3px; border-radius:2px; background:var(--bg3); margin-top:7px; overflow:hidden; }
+.hwbar > i{ display:block; height:100%; border-radius:2px; background:linear-gradient(90deg,var(--accent-deep),var(--accent)); }
+.hwbar > i.warm{ background:linear-gradient(90deg,#b8862a,var(--gold,#e8b33a)); }
+.hwbar > i.hot{ background:linear-gradient(90deg,#8f1420,var(--danger)); }
+
+/* stat tiles are buttons — tapping one graphs its history. The affordance is the
+   hairline that lights up along the top edge, not a button chrome: the row has to
+   keep reading as data first and controls second. */
+.hwstat .hb{ position:relative; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  font:inherit; color:inherit; width:100%; overflow:hidden; transition:border-color .18s ease, transform .1s ease; }
+.hwstat .hb::before{ content:""; position:absolute; inset:0 auto auto 0; height:2px; width:100%;
+  background:var(--accent); transform:scaleX(0); transform-origin:left; transition:transform .22s cubic-bezier(.22,1,.36,1); }
+.hwstat .hb:active{ transform:scale(.985); }
+.hwstat .hb.sel{ border-color:rgba(79,233,255,.34); }
+.hwstat .hb.sel::before{ transform:scaleX(1); }
+
+/* running cost — the one place on this card that talks in money */
+.hwcost{ display:flex; align-items:stretch; gap:10px; border:1px solid var(--border); border-radius:var(--r-ctl);
+  background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 42%),var(--bg1); overflow:hidden; }
+.hwcost.sel{ border-color:rgba(79,233,255,.34); }
+.hc-main{ flex:1; display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; column-gap:10px; row-gap:2px;
+  align-items:baseline; text-align:left; padding:11px 4px 11px 13px; background:none; border:0; color:inherit;
+  font:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.hc-main:active{ opacity:.75; }
+.hc-k{ grid-column:1/-1; font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase; color:var(--ink-mut); }
+.hc-v{ font-family:var(--mono); font-size:19px; font-weight:650; letter-spacing:-.5px; color:var(--ink); }
+.hc-sub{ font-size:10.5px; color:var(--ink-mut); line-height:1.35; }
+.hc-rate{ display:flex; align-items:center; gap:4px; padding:0 12px 0 10px; border-left:1px solid var(--border); background:rgba(0,0,0,.16); }
+.hc-in{ width:44px; background:none; border:0; border-bottom:1px dotted rgba(120,200,255,.3); color:var(--accent);
+  font-family:var(--mono); font-size:13px; text-align:right; padding:2px 0; -moz-appearance:textfield; }
+.hc-in::-webkit-outer-spin-button,.hc-in::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+.hc-in:focus{ outline:none; border-bottom-color:var(--accent); }
+.hc-u{ font-family:var(--mono); font-size:9px; color:var(--ink-mut); }
+
+/* both panels set their own display, which would otherwise beat the [hidden] attribute */
+.hwcost[hidden], .hwhist[hidden]{ display:none; }
+
+/* history graph — a longer-memory task manager, so it reads left-to-right in time
+   and keeps its numbers in the same mono as the tiles above it */
+.hwhist{ display:flex; flex-direction:column; border:1px solid var(--border); border-radius:var(--r-card);
+  background:linear-gradient(180deg,rgba(255,255,255,.022),transparent 38%),var(--bg1); padding:12px 0 10px; }
+.hh-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; padding:0 13px 6px; }
+.hh-k{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase; color:var(--ink-mut); }
+.hh-v{ font-family:var(--mono); font-size:24px; font-weight:680; letter-spacing:-1px; margin-top:2px; }
+.hh-v small{ font-size:11px; color:var(--ink-mut); font-weight:500; margin-left:2px; letter-spacing:0; }
+.hh-ranges{ display:flex; gap:3px; flex-shrink:0; padding-top:2px; }
+.hh-r{ font-family:var(--mono); font-size:9.5px; letter-spacing:.4px; color:var(--ink-mut); background:none;
+  border:1px solid transparent; border-radius:999px; padding:4px 7px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.hh-r.on{ color:var(--accent); border-color:rgba(79,233,255,.28); background:var(--accent-sft); }
+.hh-plot{ position:relative; padding:2px 13px 0; }
+svg.hh-svg{ width:100%; height:110px; display:block; overflow:visible; }
+/* the scale sits over the plot, so each label gets its own ground to stay readable
+   where the line runs underneath it */
+.hh-yax{ position:absolute; top:2px; right:13px; height:110px; display:flex; flex-direction:column; justify-content:space-between;
+  font-family:var(--mono); font-size:8.5px; color:var(--ink-mut); pointer-events:none; text-align:right; align-items:flex-end; }
+.hh-yax span{ background:rgba(5,7,14,.78); padding:1px 3px; border-radius:3px; }
+.hh-xax{ display:flex; justify-content:space-between; padding:5px 13px 0; font-family:var(--mono); font-size:8.5px; color:var(--ink-mut); }
+.hh-foot{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; padding:9px 13px 0; margin-top:8px; border-top:1px solid var(--border); }
+.hh-s{ display:flex; flex-direction:column; gap:2px; }
+.hh-s .l{ font-family:var(--mono); font-size:8px; letter-spacing:1.1px; text-transform:uppercase; color:var(--ink-mut); }
+.hh-s b{ font-family:var(--mono); font-size:13px; font-weight:600; }
+.hh-note{ padding:8px 13px 0; font-size:10.5px; line-height:1.45; color:var(--ink-mut); }
+/* gaps: the laptop was off or unreachable, drawn as absence rather than a zero line */
+.hh-gap{ fill:rgba(255,255,255,.045); }
+/* peak band — present enough to read the spread, faint enough that the mean line
+   stays the thing you look at */
+#hhpeak{ fill:rgba(79,233,255,.085); }
+.hh-empty{ padding:14px 13px; font-size:11.5px; color:var(--ink-mut); }
+
+/* flags — one quiet line each, no card per item */
+.hwflags{ display:flex; flex-direction:column; gap:0; }
+.hwflag{ display:flex; gap:9px; align-items:flex-start; padding:8px 2px; border-top:1px solid var(--border); }
+.hwflag:first-child{ border-top:none; }
+.hwflag .fi{ font-family:var(--mono); font-size:8.5px; letter-spacing:1px; text-transform:uppercase;
+  padding:2px 6px; border-radius:999px; border:1px solid var(--border); color:var(--ink-mut); flex:0 0 auto; margin-top:1px; }
+.hwflag.crit .fi{ color:#ff5566; border-color:rgba(207,22,38,.4); background:var(--danger-sft); }
+.hwflag.warn .fi{ color:var(--gold,#e8b33a); border-color:rgba(232,179,58,.35); }
+.hwflag .fw{ font-size:12px; font-weight:620; }
+.hwflag .fy{ font-size:11px; color:var(--ink-mut); margin-top:2px; line-height:1.45; }
+
+/* standing notes — permanently true, so one quiet line, never a stack of cards */
+.hwnotes{ display:flex; flex-wrap:wrap; align-items:baseline; gap:5px; padding:7px 4px 0; }
+.hwnotes .nk{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--ink-mut); margin-right:2px; }
+.hwnotes .nn{ font-size:11px; color:var(--ink-mut); border-bottom:1px dotted rgba(120,200,255,.22); cursor:help; }
+.hwnotes .nsep{ font-size:11px; color:var(--ink-mut); opacity:.5; }
+
+/* process rows — the one surface that keeps its chrome */
+.procrow{ display:flex; align-items:center; gap:9px; padding:6px 0; border-top:1px solid rgba(255,255,255,.05); }
+.procrow:first-child{ border-top:none; }
+.procrow .pn{ font-family:var(--mono); font-size:11px; color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.procrow .pp{ font-family:var(--mono); font-size:9px; color:var(--ink-mut); flex:0 0 auto; }
+.procrow .pc{ margin-left:auto; font-family:var(--mono); font-size:10.5px; font-variant-numeric:tabular-nums; flex:0 0 auto; }
+.procrow .pc b{ color:var(--accent); font-weight:600; }
+.procrow .pc .pm{ color:var(--ink-mut); }
+.procrow.busy .pn{ color:var(--accent); }
 
 /* ===== Outsourced (free-tier router) ===== */
 .ostat{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
@@ -1106,7 +1237,76 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   </div>
 
   <div id="view-out" hidden>
-    <div class="bizhead">Outsourced<span class="bizsub">free-tier LLM router · £0</span></div>
+    <div class="bizhead">Hardware<span class="bizsub" id="hwsub">machines we own</span></div>
+    <!-- The machine card is split around the graph on purpose: tapping a stat tile
+         has to open its history directly underneath the tile, not below a process
+         list the length of a phone screen. #hwbox is the head/verdict/tiles,
+         #hwbox2 is everything that reads as detail. -->
+    <div id="hwbox"><div class="bizloading">Loading…</div></div>
+
+    <!-- Running cost: always on, because "what does leaving it on cost me" is a
+         standing question, not something you go looking for. Tapping it graphs
+         the wattage — the tile row's fifth metric, without a fifth tile. -->
+    <div id="hwcost" class="hwcost" hidden>
+      <button class="hc-main" id="hccost" type="button">
+        <span class="hc-k">running cost</span>
+        <span class="hc-v tabnum" id="hcmonth">—</span>
+        <span class="hc-sub" id="hcsub">—</span>
+      </button>
+      <div class="hc-rate">
+        <input id="hcrate" class="hc-in tabnum" type="number" inputmode="decimal" step="0.1" min="0" max="200" aria-label="pence per kWh">
+        <span class="hc-u">p/kWh</span>
+      </div>
+    </div>
+
+    <!-- History: hidden until a stat tile is tapped, then it holds the graph for
+         whichever metric was tapped. Sits outside #hwbox because that element is
+         rewritten every 7s and this one owns scrub state and a fetch of its own. -->
+    <div id="hwhist" class="hwhist" hidden>
+      <div class="hh-top">
+        <div>
+          <div class="hh-k" id="hhk">cpu · 24 hours</div>
+          <div class="hh-v tabnum" id="hhv">—</div>
+        </div>
+        <div class="hh-ranges" id="hhranges">
+          <button class="hh-r" data-range="1h">1h</button>
+          <button class="hh-r" data-range="6h">6h</button>
+          <button class="hh-r on" data-range="24h">24h</button>
+          <button class="hh-r" data-range="7d">7d</button>
+          <button class="hh-r" data-range="30d">30d</button>
+        </div>
+      </div>
+      <div class="hh-plot" id="hhplot">
+        <svg class="hh-svg" id="hhsvg" viewBox="0 0 300 110" preserveAspectRatio="none">
+          <defs><linearGradient id="hhfill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--graph-a)"/><stop offset="100%" stop-color="var(--graph-b)"/>
+          </linearGradient></defs>
+          <g id="hhgrid" stroke="var(--border)" stroke-width="1" opacity=".5"></g>
+          <g id="hhgaps"></g>
+          <!-- peak-per-bucket sits behind the mean line: on long ranges the two
+               diverge, and the gap between them is the story -->
+          <path id="hhpeak" d=""/>
+          <path id="hharea" fill="url(#hhfill)" d=""/>
+          <path id="hhline" fill="none" stroke="var(--graph)" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" d=""/>
+          <line id="hhscrub" y1="0" y2="110" stroke="var(--accent)" stroke-width="1" opacity="0"/>
+          <circle id="hhdot" r="3" fill="var(--graph)" stroke="var(--bg0)" stroke-width="1.5" opacity="0"/>
+        </svg>
+        <div class="hh-yax"><span id="hhymax">—</span><span id="hhymin">0</span></div>
+        <div class="gtip" id="hhtip"></div>
+      </div>
+      <div class="hh-xax"><span id="hhx0"></span><span id="hhx1"></span></div>
+      <div class="hh-foot">
+        <div class="hh-s"><span class="l">min</span><b class="tabnum" id="hhmin">—</b></div>
+        <div class="hh-s"><span class="l">avg</span><b class="tabnum" id="hhavg">—</b></div>
+        <div class="hh-s"><span class="l">peak</span><b class="tabnum" id="hhmax">—</b></div>
+        <div class="hh-s"><span class="l">samples</span><b class="tabnum" id="hhn">—</b></div>
+      </div>
+      <div class="hh-note" id="hhnote"></div>
+    </div>
+
+    <div id="hwbox2"></div>
+
+    <div class="bizhead" style="margin-top:6px">Outsourced<span class="bizsub">free-tier LLM router · £0</span></div>
 
     <!-- de-boxed hero telemetry strip -->
     <div class="ostat" id="ostat"></div>
@@ -2177,7 +2377,11 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   }
   function loadOutsourced(){
     fetchOutsourced();
+    // History is fetched on its own slower clock: the graph moves one pixel every
+    // couple of minutes, so pulling it on the 7s telemetry poll would be pure waste.
+    loadHwHistory();
     if(!outTimer){ outTimer=setInterval(function(){ if(outActive() && !document.hidden) fetchOutsourced(); }, 7000); }
+    if(!HH.timer){ HH.timer=setInterval(function(){ if(outActive() && !document.hidden) loadHwHistory(); }, 60000); }
   }
   function outGraph(series){
     var n=series.length, W=300, H=96, pad=8;
@@ -2196,7 +2400,365 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     var g=""; [0.25,0.5,0.75].forEach(function(f){ var y=(H*f).toFixed(0); g+='<line x1="0" y1="'+y+'" x2="'+W+'" y2="'+y+'"/>'; });
     $("#ogrid").innerHTML=g;
   }
+  // ---------- hardware (the Mint laptop) ----------
+  function gb(n){ return (n/1073741824); }
+  function gbs(n){ var v=gb(n); return (v>=100? Math.round(v) : v.toFixed(1)); }
+  function dur(sec){
+    if(sec==null) return "—";
+    var d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
+    if(d) return d+"d "+h+"h"; if(h) return h+"h "+m+"m"; return m+"m";
+  }
+  // Bands are the same everywhere: green is fine, gold means watch it, red means act.
+  function band(pct, warn, hot){ return pct>=hot? "hot" : pct>=warn? "warm" : ""; }
+
+  function renderHardware(hwd){
+    var box=$("#hwbox"); if(!box) return;
+    var m=(hwd&&hwd.machines&&hwd.machines[0])||null;
+    if(!m){ box.innerHTML='<div class="bizloading">'+esc((hwd&&hwd.error)||"No machine telemetry yet.")+'</div>';
+      $("#hwbox2").innerHTML=""; $("#hwsub").textContent="no machines reporting"; return; }
+
+    var off=!m.online, stale=m.stale;
+    $("#hwsub").textContent = off? "1 machine · offline" : (stale? "1 machine · stale reading" : "1 machine · online");
+
+    var age=m.ageSec==null? "" : (m.ageSec<90? "just now" : Math.round(m.ageSec/60)+"m ago");
+    var head='<div class="hwhead"><span class="hwdot '+(off?"down":stale?"stale":"up")+'"></span>'+
+      '<span class="hwn">'+esc(m.label||m.name)+'</span>'+
+      '<span class="hwr">'+esc(m.role||"")+'</span>'+
+      '<span class="hwage">'+esc(age)+(m.rttMs&&!off? " · "+m.rttMs+"ms":"")+'</span></div>';
+
+    // verdict — the answer to "what do I do next"
+    var rec=m.recommendation||{headline:"—",detail:""};
+    var rcls=rec.urgency==="act"?"act":rec.urgency==="busy"?"busy":"";
+    var kick=rec.urgency==="busy"?"working":rec.urgency==="act"?"needs you":"recommendation";
+    var recHtml='<div class="hwrec '+rcls+'"><span class="rk">'+kick+'</span>'+
+      '<div class="rh">'+esc(rec.headline)+'</div>'+
+      (rec.detail?'<div class="rd">'+esc(rec.detail)+'</div>':'')+'</div>';
+
+    // stats — when offline, show the last known reading rather than blanks
+    var src = off ? (m.last||{}) : m;
+    var temps=src.temps||[];
+    var hot=temps.reduce(function(a,t){ return (!a||t.c>a.c)?t:a; }, null);
+    var crit=(hot&&hot.crit)||100;
+    var tb=hot? band(hot.c, crit-20, crit-5) : "";
+    var mem=src.mem||{}, disk=(src.disks||[])[0]||{};
+    var cpuPct=(src.cpu&&src.cpu.pct!=null)?src.cpu.pct:null;
+
+    // Each tile is a button: tapping it opens its own history below the row.
+    var tile=function(key,cls,val,unit,label,barPct,barCls){
+      return '<button type="button" class="hb'+(HH.metric===key?" sel":"")+'" data-metric="'+key+'">'+
+        '<div class="hv '+cls+'">'+val+'<small>'+unit+'</small></div><div class="hk">'+label+'</div>'+
+        (barPct!=null?'<div class="hwbar"><i class="'+(barCls||"")+'" style="width:'+barPct+'%"></i></div>':'')+'</button>';
+    };
+    var stats='<div class="hwstat">'+
+      tile("temp", tb, (hot?Math.round(hot.c):"—"), "°C", (hot?"peak · crit "+crit+"°":"no sensor"),
+        hot?Math.min(100,Math.round(hot.c/crit*100)):null, tb)+
+      tile("cpu", cpuPct!=null?band(cpuPct,70,90):"", (cpuPct!=null?Math.round(cpuPct):"—"), "%",
+        "CPU"+(src.cpu&&src.cpu.load?" · load "+src.cpu.load[0].toFixed(2):""),
+        cpuPct!=null?Math.round(cpuPct):null, cpuPct!=null?band(cpuPct,70,90):"")+
+      tile("mem", mem.pct!=null?band(mem.pct,82,92):"", (mem.pct!=null?Math.round(mem.pct):"—"), "%",
+        "RAM"+(mem.total?" · "+gbs(mem.total)+"GB":""),
+        mem.pct!=null?Math.round(mem.pct):null, mem.pct!=null?band(mem.pct,82,92):"")+
+      tile("disk", disk.pct!=null?band(disk.pct,80,92):"good", (disk.avail!=null?gbs(disk.avail):"—"), "GB",
+        "free"+(disk.pct!=null?" · "+Math.round(disk.pct)+"% used":""),
+        disk.pct!=null?Math.round(disk.pct):null, disk.pct!=null?band(disk.pct,80,92):"")+
+    '</div>';
+
+    // spec + uptime line
+    var spec=[];
+    if(src.cpu&&src.cpu.model) spec.push(src.cpu.model.replace(/\(R\)|\(TM\)|CPU|Processor/g,"").replace(/\s+/g," ").trim());
+    if(src.uptimeSec!=null) spec.push("up "+dur(src.uptimeSec));
+    if(m.os) spec.push(m.os);
+    var specLine=spec.length? '<div style="font-size:10.5px;color:var(--ink-mut);padding:0 4px;line-height:1.5">'+esc(spec.join(" · "))+'</div>' : '';
+
+    // Flags: only things that need a decision get the full two-line treatment.
+    // The note tier (no battery, spinning HDD, stranded swap) is permanent
+    // standing context — true every day, actionable on none of them — so it
+    // collapses to one muted line instead of pushing live data off the screen.
+    var flags=(m.flags||[]).filter(function(f){ return !off || f.level==="crit"; });
+    var loud=flags.filter(function(f){ return f.level!=="note"; });
+    var notes=flags.filter(function(f){ return f.level==="note"; });
+    var flagHtml=loud.length? '<div class="hwflags">'+loud.map(function(f){
+      return '<div class="hwflag '+f.level+'"><span class="fi">'+esc(f.level)+'</span>'+
+        '<div><div class="fw">'+esc(f.what)+'</div><div class="fy">'+esc(f.why)+'</div></div></div>';
+    }).join("")+'</div>' : '';
+    if(notes.length){
+      flagHtml+='<div class="hwnotes"><span class="nk">standing</span>'+notes.map(function(f){
+        return '<span class="nn" title="'+esc(f.why)+'">'+esc(f.what)+'</span>';
+      }).join('<span class="nsep">·</span>')+'</div>';
+    }
+
+    // Processes, grouped by name. Chrome alone runs 5+ helper processes, and a
+    // list where the same word repeats six times answers "what is it doing"
+    // far worse than one row saying chrome is using 12% across 5 processes.
+    var procs=off? [] : (m.procs||[]);
+    var byName={};
+    procs.forEach(function(p){
+      var g=byName[p.name]||(byName[p.name]={name:p.name,cpu:0,mem:0,n:0,pid:p.pid,cmd:p.cmd});
+      g.cpu+=p.cpu; g.mem+=p.mem; g.n++;
+    });
+    var groups=Object.keys(byName).map(function(k){ return byName[k]; })
+      .sort(function(a,b){ return b.cpu-a.cpu || b.mem-a.mem; });
+    var procHtml='<div class="log"><div class="lh"><span class="d g"></span><span class="ttl">active processes</span></div>'+
+      '<div class="body">'+(groups.length? groups.map(function(p){
+        var busy=p.cpu>=5;
+        return '<div class="procrow'+(busy?" busy":"")+'"><span class="pn" title="'+esc(p.cmd||"")+'">'+esc(p.name)+'</span>'+
+          '<span class="pp">'+(p.n>1? "×"+p.n : "#"+p.pid)+'</span>'+
+          '<span class="pc"><b>'+p.cpu.toFixed(1)+'%</b> <span class="pm">'+p.mem.toFixed(1)+'% mem</span></span></div>';
+      }).join("") : '<div class="empty">'+(off?"Offline — no process list.":"Nothing running.")+'</div>')+'</div></div>';
+
+    // recent jobs
+    var jobs=(m.queue&&m.queue.recent)||[];
+    var jobHtml=jobs.length? '<div class="log"><div class="lh"><span class="d g"></span><span class="ttl">machine jobs</span></div>'+
+      '<div class="body">'+jobs.map(function(j){
+        var col=j.status==="done"?"var(--good)":j.status==="failed"?"var(--danger)":j.status==="running"?"var(--accent)":"var(--ink-mut)";
+        return '<div class="procrow"><span class="pn" style="color:'+col+'">'+esc(j.title)+'</span>'+
+          '<span class="pc"><span class="pm">'+esc(j.source)+'</span></span></div>'+
+          (j.result?'<div style="font-size:10px;color:var(--ink-mut);padding:0 0 4px;line-height:1.4">'+esc(j.result)+'</div>':'');
+      }).join("")+'</div></div>' : '';
+
+    var col=function(html){ return '<div style="display:flex;flex-direction:column;gap:11px">'+html+'</div>'; };
+    box.innerHTML=col(head+recHtml+stats);
+    $("#hwbox2").innerHTML=col(specLine+flagHtml+procHtml+jobHtml);
+
+    HH.live=m; renderHwCost();
+  }
+
+  // ---------- hardware history + running cost ----------
+  // The probe keeps 30 days of 2-minute samples; this is the task-manager view of
+  // them. It is a second fetch, made only when the Hardware section is on screen,
+  // so the 7s telemetry poll stays as small as it is.
+  var HH={ metric:null, range:"24h", data:null, live:null, loading:false, rate:null, timer:null };
+  var RATE_KEY="deck.pencePerKwh";
+  try{ var saved=localStorage.getItem(RATE_KEY); if(saved) HH.rate=Number(saved)||null; }catch(e){}
+
+  // Per-metric: where the number lives in a bucket, how to print it, and what a
+  // full-height bar means. CPU/RAM/disk are pinned to 0–100 so the shape of a
+  // busy hour is comparable between days rather than rescaling to fit itself.
+  var METRICS={
+    cpu:  { key:"cpu",   label:"CPU",         unit:"%",  dp:0, bottom:0, top:function(){ return 100; } },
+    mem:  { key:"mem",   label:"memory",      unit:"%",  dp:0, bottom:0, top:function(){ return 100; } },
+    disk: { key:"disk",  label:"disk used",   unit:"%",  dp:1, bottom:0, top:function(){ return 100; } },
+    // Room temperature is the floor that means anything for a laptop — a 0°C
+    // baseline would spend half the plot on a range the box can never reach.
+    temp: { key:"temp",  label:"temp",        unit:"°C", dp:0, bottom:20,
+            top:function(peak){ var c=(HH.live&&(HH.live.temps||[]).reduce(function(a,t){return Math.max(a,t.crit||0);},0))||100;
+                                return Math.max(60, Math.min(c, Math.ceil((peak+8)/10)*10)); } },
+    power:{ key:"watts", label:"power draw",  unit:"W",  dp:1, bottom:0, top:function(peak){ return Math.max(15, Math.ceil((peak*1.15)/5)*5); } },
+  };
+  var RANGE_LABEL={ "1h":"last hour", "6h":"last 6 hours", "24h":"last 24 hours", "7d":"last 7 days", "30d":"last 30 days" };
+  var RANGE_SHORT={ "1h":"1 hour", "6h":"6 hours", "24h":"24 hours", "7d":"7 days", "30d":"30 days" };
+  function bucketLabel(sec){
+    return sec<7200? Math.round(sec/60)+"-minute" : Math.round(sec/3600)+"-hour";
+  }
+
+  function gbp(p){ // pounds → "£1.71" / "£0.06" / "83p" for anything under a pound
+    if(p==null) return "—";
+    return p<1? (Math.round(p*100))+"p" : "£"+p.toFixed(2);
+  }
+  function rate(){ return HH.rate!=null? HH.rate : ((HH.data&&HH.data.tariff&&HH.data.tariff.pencePerKwh)||26); }
+  function clockLabel(t, range){
+    var d=new Date(t*1000);
+    var hm=String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    if(range==="1h"||range==="6h"||range==="24h") return hm;
+    if(range==="7d") return ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d.getDay()]+" "+hm;
+    return d.getDate()+" "+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][d.getMonth()];
+  }
+
+  async function loadHwHistory(){
+    if(HH.loading) return; HH.loading=true;
+    try{
+      var r=await fetch("machine-history.json?range="+encodeURIComponent(HH.range),{cache:"no-store",headers:tgHeaders()});
+      if(r.ok){ HH.data=await r.json(); renderHwCost(); renderHwHist(); }
+    }catch(e){}
+    HH.loading=false;
+  }
+
+  function renderHwCost(){
+    var box=$("#hwcost"); if(!box) return;
+    var e=HH.data&&HH.data.energy;
+    if(!e||e.avgW==null){ box.hidden=true; return; }
+    box.hidden=false;
+    box.classList.toggle("sel", HH.metric==="power");
+    var p=rate();
+    // Deliberately NOT the graph's window: flicking to the 1h view would otherwise
+    // rewrite the monthly bill off one idle hour. The cost line is billed against
+    // every sample ever taken, so it only gets steadier as history builds up.
+    var basisW = e.allTimeCoveredSec>0 ? (e.allTimeKwh*1000)/(e.allTimeCoveredSec/3600) : e.avgW;
+    var kwhDay=basisW*24/1000;
+    var perDay=kwhDay*p/100, perMonth=perDay*30.44;
+    $("#hcmonth").innerHTML=gbp(perMonth)+'<span style="font-size:11px;color:var(--ink-mut);letter-spacing:0"> /month</span>';
+    // Live draw beats the window average for the "right now" half of the line —
+    // the average is what the money is based on, so both are shown, labelled.
+    var nowW=HH.live&&HH.live.power&&HH.live.power.estimate? HH.live.power.estimate.watts : null;
+    var bits=[];
+    if(nowW!=null&&HH.live.online) bits.push(nowW.toFixed(1)+" W now");
+    bits.push(basisW.toFixed(1)+" W avg · "+gbp(perDay)+"/day");
+    // Under two days of samples the projection is thin enough to be worth saying so.
+    if(e.allTimeCoveredSec<172800) bits.push("from "+dur(e.allTimeCoveredSec)+" measured");
+    $("#hcsub").textContent=bits.join(" · ");
+    var inp=$("#hcrate"); if(document.activeElement!==inp) inp.value=String(p);
+  }
+
+  function renderHwHist(){
+    var wrap=$("#hwhist"); if(!wrap) return;
+    if(!HH.metric){ wrap.hidden=true; return; }
+    wrap.hidden=false;
+    var M=METRICS[HH.metric], d=HH.data;
+    $("#hhk").textContent=M.label+" · "+RANGE_SHORT[HH.range];
+    Array.prototype.forEach.call(wrap.querySelectorAll(".hh-r"),function(b){ b.classList.toggle("on", b.dataset.range===HH.range); });
+
+    // The server only sends buckets it has samples for, so lay them back out on a
+    // dense time axis before drawing. Otherwise a day of history stretches across
+    // the whole 30-day view and an outage takes up as much width as one sample.
+    var pts=[];
+    if(d&&d.points){
+      var byT={}; d.points.forEach(function(p){ byT[p.t]=p; });
+      for(var t=Math.floor(d.from/d.bucketSec)*d.bucketSec; t<=d.to; t+=d.bucketSec) pts.push(byT[t]||{t:t});
+    }
+    var seen=pts.map(function(p){ return p[M.key]; }).filter(function(v){ return v!=null; });
+    var plot=$("#hhplot"), old=plot.querySelector(".hh-empty"); if(old) old.remove();
+    if(!seen.length){
+      ["#hhline","#hharea","#hhpeak"].forEach(function(s){ $(s).setAttribute("d",""); });
+      $("#hhgrid").innerHTML=""; $("#hhgaps").innerHTML="";
+      $("#hhv").textContent="—"; $("#hhmin").textContent=$("#hhavg").textContent=$("#hhmax").textContent="—";
+      $("#hhn").textContent="0";
+      $("#hhnote").textContent=d? "No samples in this window yet — the probe writes one every 2 minutes, so a 30-day view fills in over 30 days." : "History unavailable.";
+      return;
+    }
+
+    var S=(d.stats&&d.stats[M.key])||null;
+    var peak=S? S.max : Math.max.apply(null,seen);
+    var top=M.top(peak), bot=M.bottom||0, W=300, H=110, pad=6;
+    var y=function(v){ return Math.max(pad, Math.min(H, H-((v-bot)/(top-bot))*(H-pad))); };
+    var x=function(i){ return pts.length<2? W : (i/(pts.length-1))*W; };
+
+    // Break the line across gaps instead of bridging them: a flat line drawn
+    // through six hours of "laptop was off" is a lie the eye believes.
+    function paths(key){
+      var line="", area="", gaps="", run=[];
+      var flush=function(){
+        if(run.length===1){ area+=" M"+(run[0][0]-0.6).toFixed(1)+" "+H+" L"+(run[0][0]-0.6).toFixed(1)+" "+run[0][1].toFixed(1)+
+          " L"+(run[0][0]+0.6).toFixed(1)+" "+run[0][1].toFixed(1)+" L"+(run[0][0]+0.6).toFixed(1)+" "+H+" Z"; }
+        else if(run.length>1){
+          var seg=run.map(function(p,i){ return (i?"L":"M")+p[0].toFixed(1)+" "+p[1].toFixed(1); }).join(" ");
+          line+=seg+" ";
+          area+=" "+seg+" L"+run[run.length-1][0].toFixed(1)+" "+H+" L"+run[0][0].toFixed(1)+" "+H+" Z";
+        }
+        run=[];
+      };
+      var gapFrom=null;
+      pts.forEach(function(p,i){
+        var v=p[key];
+        if(v==null){ flush(); if(gapFrom==null) gapFrom=x(i); return; }
+        if(gapFrom!=null){ gaps+='<rect class="hh-gap" x="'+gapFrom.toFixed(1)+'" y="0" width="'+Math.max(1,x(i)-gapFrom).toFixed(1)+'" height="'+H+'"/>'; gapFrom=null; }
+        run.push([x(i), y(v)]);
+      });
+      if(gapFrom!=null) gaps+='<rect class="hh-gap" x="'+gapFrom.toFixed(1)+'" y="0" width="'+Math.max(1,W-gapFrom).toFixed(1)+'" height="'+H+'"/>';
+      flush();
+      return { line:line.trim(), area:area.trim(), gaps:gaps };
+    }
+
+    var mean=paths(M.key);
+    // One sample per bucket means mean and peak are the same number — drawing the
+    // band then just doubles the line, so it only appears once buckets aggregate.
+    var banded=d.bucketSec>120;
+    $("#hhpeak").setAttribute("d", banded? paths(M.key+"Max").area : "");
+    $("#hhline").setAttribute("d",mean.line);
+    $("#hharea").setAttribute("d",mean.area);
+    $("#hhgaps").innerHTML=mean.gaps;
+    $("#hhgrid").innerHTML=[0.25,0.5,0.75].map(function(f){ var yy=(H*f).toFixed(0);
+      return '<line x1="0" y1="'+yy+'" x2="'+W+'" y2="'+yy+'"/>'; }).join("");
+
+    var fmt=function(v){ return v==null? "—" : v.toFixed(M.dp)+M.unit; };
+    // Headline is the live reading where there is one; the graph is the history.
+    var liveV=null, L=HH.live;
+    if(L&&L.online){
+      if(HH.metric==="cpu") liveV=L.cpu&&L.cpu.pct;
+      else if(HH.metric==="mem") liveV=L.mem&&L.mem.pct;
+      else if(HH.metric==="disk") liveV=(L.disks||[])[0]&&L.disks[0].pct;
+      else if(HH.metric==="power") liveV=L.power&&L.power.estimate&&L.power.estimate.watts;
+      else if(HH.metric==="temp") liveV=(L.temps||[]).reduce(function(a,t){ return t.c>a?t.c:a; },0)||null;
+    }
+    var lastV=seen[seen.length-1];
+    $("#hhv").innerHTML=(liveV!=null?liveV:lastV).toFixed(M.dp)+'<small>'+M.unit+(liveV!=null?" now":" last")+'</small>';
+    $("#hhymax").textContent=top+M.unit; $("#hhymin").textContent=bot+M.unit;
+    // Straight off the raw samples, so the footer does not inherit the bucketing.
+    $("#hhmin").textContent=fmt(S?S.min:null); $("#hhavg").textContent=fmt(S?S.avg:null); $("#hhmax").textContent=fmt(S?S.max:null);
+    $("#hhn").textContent=String(d.samples);
+    $("#hhx0").textContent=clockLabel(d.from,HH.range); $("#hhx1").textContent="now";
+
+    var note="";
+    if(banded) note="Line is the average per "+bucketLabel(d.bucketSec)+" block; the paler band above it is the peak in that block. ";
+    if(HH.metric==="power"){
+      var e=d.energy, p=rate();
+      note+=(e.kwh? e.kwh.toFixed(2)+" kWh over the "+RANGE_LABEL[HH.range]+" ≈ "+gbp(e.kwh*p/100)+" at "+p+"p (unit rate only). " : "")+
+        "CPU draw is measured from its own energy counters; screen, disk, board and charger loss are a fixed model — call it ±2 W, not a meter reading.";
+    }
+    // "No samples" has two very different causes and they must not be conflated:
+    // the probe had not started recording yet, or the laptop was actually down.
+    var e2=d.energy||{}, span=d.to-d.from;
+    var untracked=e2.since? Math.max(0,e2.since-d.from) : 0;
+    var missing=Math.max(0, span-untracked-(e2.coveredSec||0));
+    if(untracked>span*0.05) note+="History starts "+clockLabel(e2.since,"30d")+" — the shaded stretch before it is simply not recorded, not downtime. ";
+    if(missing>span*0.05) note+="Machine was unreachable for "+Math.round(missing/span*100)+"% of this window — shaded bands are gaps, not zeroes.";
+    $("#hhnote").textContent=note;
+    HH._geom={pts:pts,M:M,x:x,y:y,W:W,H:H};
+  }
+
+  function selectHwMetric(k){
+    HH.metric = (HH.metric===k? null : k);   // tapping the open one closes it
+    haptic("light");
+    Array.prototype.forEach.call(document.querySelectorAll("#hwbox .hb"),function(b){
+      b.classList.toggle("sel", b.dataset.metric===HH.metric); });
+    $("#hwcost").classList.toggle("sel", HH.metric==="power");
+    renderHwHist();
+    if(HH.metric && !HH.data) loadHwHistory();
+  }
+
+  $("#hwbox").addEventListener("click",function(ev){
+    var b=ev.target.closest(".hb"); if(b&&b.dataset.metric) selectHwMetric(b.dataset.metric);
+  });
+  $("#hccost").addEventListener("click",function(){ selectHwMetric("power"); });
+  $("#hhranges").addEventListener("click",function(ev){
+    var b=ev.target.closest(".hh-r"); if(!b) return;
+    HH.range=b.dataset.range; HH.data=null; haptic("light"); renderHwHist(); loadHwHistory();
+  });
+  $("#hcrate").addEventListener("input",function(){
+    var v=Number(this.value);
+    if(!(v>=0&&v<=200)) return;
+    HH.rate=v; try{ localStorage.setItem(RATE_KEY,String(v)); }catch(e){}
+    renderHwCost(); if(HH.metric==="power") renderHwHist();
+  });
+
+  // Scrub: drag across the plot to read any point. Pointer events cover mouse and
+  // touch in one path, and the readout replaces the headline value so the eye does
+  // not have to travel to a corner tooltip on a phone.
+  (function(){
+    var plot=$("#hhplot"), tip=$("#hhtip");
+    function at(ev){
+      var g=HH._geom; if(!g||!g.pts.length) return;
+      var r=plot.getBoundingClientRect();
+      var f=Math.max(0,Math.min(1,(ev.clientX-r.left-13)/(r.width-26)));
+      var i=Math.round(f*(g.pts.length-1)), p=g.pts[i], v=p[g.M.key];
+      var px=g.x(i);
+      $("#hhscrub").setAttribute("x1",px); $("#hhscrub").setAttribute("x2",px); $("#hhscrub").setAttribute("opacity","0.5");
+      if(v==null){ $("#hhdot").setAttribute("opacity","0"); tip.textContent="no reading · "+clockLabel(p.t,HH.range); }
+      else{
+        var pk=p[g.M.key+"Max"];
+        $("#hhdot").setAttribute("cx",px); $("#hhdot").setAttribute("cy",g.y(v)); $("#hhdot").setAttribute("opacity","1");
+        tip.textContent=v.toFixed(g.M.dp)+g.M.unit+(pk!=null&&pk-v>=0.5? " · peak "+pk.toFixed(g.M.dp)+g.M.unit : "")+
+          " · "+clockLabel(p.t,HH.range);
+      }
+      tip.style.left=(13+f*(r.width-26))+"px"; tip.style.top="14px"; tip.style.opacity="1";
+    }
+    function end(){ $("#hhscrub").setAttribute("opacity","0"); $("#hhdot").setAttribute("opacity","0"); tip.style.opacity="0"; }
+    plot.addEventListener("pointerdown",function(ev){ plot.setPointerCapture(ev.pointerId); at(ev); });
+    plot.addEventListener("pointermove",function(ev){ if(ev.buttons||ev.pointerType==="touch") at(ev); });
+    plot.addEventListener("pointerup",end); plot.addEventListener("pointercancel",end); plot.addEventListener("pointerleave",end);
+  })();
+
   function renderOutsourced(d){
+    renderHardware(d.hardware);
     // hero strip
     $("#ostat").innerHTML=
       '<div class="ob"><div class="ov cy tabnum">'+fmt(d.today.tokens)+'</div><div class="ok2">tokens today</div></div>'+

@@ -107,6 +107,137 @@ function proxyHealth() {
   });
 }
 
+// ---- Hardware (the Mint laptop, "machine") ----------------------------------
+// Read straight off the file the machine probe cron writes every 2 minutes. The
+// deck refreshes this view every 7s and the laptop is reached over an SSH hop,
+// so probing on request would mean a login storm on a 2-core box that is meant
+// to be doing real work. `ageSec` lets the card show its own staleness instead.
+const MACHINE_TELEMETRY = process.env.MACHINE_TELEMETRY
+  || '/opt/empire/automation-lab/data/machine/telemetry.json';
+
+function buildHardware() {
+  let t;
+  try { t = JSON.parse(fs.readFileSync(MACHINE_TELEMETRY, 'utf8')); }
+  catch { return { machines: [], error: 'no telemetry yet — machine probe has not run' }; }
+  const ageSec = Math.max(0, Math.round((Date.now() - new Date(t.probedAt)) / 1000));
+  // Two missed probes: report it as unknown rather than showing a confident old
+  // temperature, which is the one number that must never be quietly stale.
+  return { machines: [{ ...t, ageSec, stale: ageSec > 360 }] };
+}
+
+// ---- Machine history (the graph behind the Hardware stat tiles) -------------
+// The probe appends one line per run to history.jsonl; this turns the raw
+// 2-minute samples into a fixed number of buckets so a 30-day window is the same
+// size on the wire as an hour, and integrates the wattage into energy + cost.
+const MACHINE_HISTORY = process.env.MACHINE_HISTORY
+  || '/opt/empire/automation-lab/data/machine/history.jsonl';
+const RANGES = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000 };
+// Ofgem-cap-ish unit rate. Only a default: the deck lets Tris type his real one,
+// and standing charge is deliberately excluded — it is owed whether the laptop
+// runs or not, so charging it to the laptop would overstate what it costs to run.
+const PENCE_PER_KWH = Number(process.env.MACHINE_PENCE_PER_KWH || 26);
+const BUCKETS = 120;
+// A sample stands for the time since the previous one. Cap that at 10 minutes so
+// a weekend with the laptop off is counted as a gap in coverage rather than as
+// hours of energy billed at whatever it was drawing before it went dark.
+const MAX_GAP_SEC = 600;
+
+function readMachineHistory(sinceSec) {
+  let raw; try { raw = fs.readFileSync(MACHINE_HISTORY, 'utf8'); } catch { return []; }
+  const out = [];
+  for (const line of raw.split('\n')) {
+    if (!line) continue;
+    let r; try { r = JSON.parse(line); } catch { continue; }   // truncated tail
+    if (r && r.t >= sinceSec) out.push(r);
+  }
+  return out;
+}
+
+/** Watt-hours in a run of samples, plus how much of the window they actually cover. */
+function integrate(rows) {
+  let wh = 0, coveredSec = 0, prevT = null;
+  for (const r of rows) {
+    const dt = prevT == null ? 0 : Math.min(r.t - prevT, MAX_GAP_SEC);
+    prevT = r.t;
+    if (!dt || r.w == null) continue;
+    wh += (r.w * dt) / 3600;
+    coveredSec += dt;
+  }
+  return { wh, coveredSec };
+}
+
+function buildMachineHistory(range) {
+  const span = RANGES[range] || RANGES['24h'];
+  const to = Math.floor(Date.now() / 1000);
+  const from = to - span;
+  const rows = readMachineHistory(from);
+
+  // Every bucket carries a mean AND a peak. A 30-day window puts six hours in one
+  // bucket, where a mean alone hides the spike that matters and a peak alone makes
+  // an idle laptop look permanently hot — the deck draws the peak as a band behind
+  // the mean line so both are on screen and neither is a lie.
+  const SERIES = [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['temp', 'k'], ['watts', 'w']];
+  const bucketSec = Math.max(120, Math.ceil(span / BUCKETS));
+  const buckets = new Map();
+  const stat = {};
+  for (const [name] of SERIES) stat[name] = { min: null, max: null, sum: 0, n: 0 };
+  for (const r of rows) {
+    const key = Math.floor(r.t / bucketSec) * bucketSec;
+    let b = buckets.get(key);
+    if (!b) {
+      buckets.set(key, b = { t: key, n: 0, up: 0 });
+      for (const [name] of SERIES) b[name] = { sum: 0, n: 0, max: null };
+    }
+    b.n++;
+    if (r.up) b.up++;
+    for (const [name, src] of SERIES) {
+      const v = r[src];
+      if (v == null) continue;
+      b[name].sum += v; b[name].n++;
+      if (b[name].max == null || v > b[name].max) b[name].max = v;
+      const s = stat[name];
+      s.sum += v; s.n++;
+      if (s.min == null || v < s.min) s.min = v;
+      if (s.max == null || v > s.max) s.max = v;
+    }
+  }
+  const round = (v, dp) => (v == null ? null : Math.round(v * 10 ** dp) / 10 ** dp);
+  const points = [...buckets.values()].sort((a, b) => a.t - b.t).map(b => {
+    const p = { t: b.t, up: Math.round((b.up / b.n) * 100) };
+    for (const [name] of SERIES) {
+      p[name] = b[name].n ? round(b[name].sum / b[name].n, 2) : null;
+      p[name + 'Max'] = round(b[name].max, 2);
+    }
+    return p;
+  });
+  const stats = {};
+  for (const [name] of SERIES) {
+    const s = stat[name];
+    stats[name] = s.n ? { min: round(s.min, 2), avg: round(s.sum / s.n, 2), max: round(s.max, 2), n: s.n } : null;
+  }
+
+  const win = integrate(rows);
+  const all = integrate(readMachineHistory(0));
+  const first = readMachineHistory(0)[0];
+  const coverage = Math.min(1, win.coveredSec / span);
+  // Project from what was actually measured, not from elapsed time — with the
+  // laptop off half the window, its measured average is the honest basis for
+  // "what it costs to run", and coverage is shipped so the card can say so.
+  const avgW = win.coveredSec ? (win.wh * 3600) / win.coveredSec : null;
+
+  return {
+    range, from, to, bucketSec, samples: rows.length, points, stats,
+    energy: {
+      kwh: Math.round(win.wh) / 1000, coveredSec: win.coveredSec, coverage,
+      avgW: avgW == null ? null : Math.round(avgW * 100) / 100,
+      allTimeKwh: Math.round(all.wh) / 1000,
+      allTimeCoveredSec: all.coveredSec,
+      since: first ? first.t : null,
+    },
+    tariff: { pencePerKwh: PENCE_PER_KWH, note: 'unit rate only — standing charge excluded' },
+  };
+}
+
 function buildOutsourced() {
   const env = parseEnvFile(path.join(WPOOL, '.env'));
   const now = new Date();
@@ -210,8 +341,27 @@ const server = http.createServer(async (req, res) => {
     try {
       const data = buildOutsourced();
       data.proxy = { up: await proxyHealth(), host: '127.0.0.1', port: 8899, url: 'http://127.0.0.1:8899/v1' };
+      // Hardware rides along on the view's existing 7s poll rather than adding a
+      // second request from a phone on mobile data.
+      data.hardware = buildHardware();
       return sendJSON(res, 200, data);
     } catch (e) { return sendJSON(res, 500, { error: 'outsourced build failed', detail: String(e) }); }
+  }
+
+  // Same payload the Outsourced view already gets inline — exposed separately so
+  // the watchdog and any future surface can read it without the router telemetry.
+  if (p === '/hardware.json') {
+    const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
+    return sendJSON(res, 200, buildHardware());
+  }
+
+  // Fetched only when the Hardware graph is open, not on the view's 7s poll: a
+  // 30-day window is a lot of file to read for a card nobody has expanded.
+  if (p === '/machine-history.json') {
+    const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
+    const range = new URL(req.url, `http://${req.headers.host}`).searchParams.get('range') || '24h';
+    try { return sendJSON(res, 200, buildMachineHistory(range)); }
+    catch (e) { return sendJSON(res, 500, { error: 'history build failed', detail: String(e) }); }
   }
 
   if (p === '/api/command' && req.method === 'POST') {
