@@ -784,6 +784,13 @@ svg.hh-svg{ width:100%; height:110px; display:block; overflow:visible; }
 /* peak band — present enough to read the spread, faint enough that the mean line
    stays the thing you look at */
 #hhpeak{ fill:rgba(79,233,255,.085); }
+/* governor thresholds — dashed so they read as a rule, not as data */
+.hh-lim{ stroke-dasharray:3 4; stroke-width:1; }
+.hh-lim.warn{ stroke:var(--gold,#e8b33a); opacity:.5; }
+.hh-lim.stop{ stroke:var(--danger); opacity:.55; }
+.hh-limt{ font-family:var(--mono); font-size:7px; letter-spacing:.3px; }
+.hh-limt.warn{ fill:var(--gold,#e8b33a); opacity:.75; }
+.hh-limt.stop{ fill:var(--danger); opacity:.8; }
 .hh-empty{ padding:14px 13px; font-size:11.5px; color:var(--ink-mut); }
 
 /* flags — one quiet line each, no card per item */
@@ -1282,6 +1289,8 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
             <stop offset="0%" stop-color="var(--graph-a)"/><stop offset="100%" stop-color="var(--graph-b)"/>
           </linearGradient></defs>
           <g id="hhgrid" stroke="var(--border)" stroke-width="1" opacity=".5"></g>
+          <!-- where the governor acts, drawn only on the temperature graph -->
+          <g id="hhlimits"></g>
           <g id="hhgaps"></g>
           <!-- peak-per-bucket sits behind the mean line: on long ranges the two
                diverge, and the gap between them is the story -->
@@ -2439,7 +2448,10 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     var temps=src.temps||[];
     var hot=temps.reduce(function(a,t){ return (!a||t.c>a.c)?t:a; }, null);
     var crit=(hot&&hot.crit)||100;
-    var tb=hot? band(hot.c, crit-20, crit-5) : "";
+    // Band on the governor's own thresholds, not on distance to the 100°C limit:
+    // the card must not call 74°C fine while the dispatcher is refusing work at 72°C.
+    var TH=(m.thermal&&m.thermal.limits)||{defer:72,pause:78};
+    var tb=hot? band(hot.c, TH.defer, TH.pause) : "";
     var mem=src.mem||{}, disk=(src.disks||[])[0]||{};
     var cpuPct=(src.cpu&&src.cpu.pct!=null)?src.cpu.pct:null;
 
@@ -2450,7 +2462,12 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
         (barPct!=null?'<div class="hwbar"><i class="'+(barCls||"")+'" style="width:'+barPct+'%"></i></div>':'')+'</button>';
     };
     var stats='<div class="hwstat">'+
-      tile("temp", tb, (hot?Math.round(hot.c):"—"), "°C", (hot?"peak · crit "+crit+"°":"no sensor"),
+      // Headroom is the actionable number; the 100°C limit is only interesting
+      // once something is eating into it.
+      tile("temp", tb, (hot?Math.round(hot.c):"—"), "°C",
+        (!hot? "no sensor" : m.thermal&&m.thermal.state==="throttling"? "pausing jobs"
+          : m.thermal&&m.thermal.state==="hot"? "holding new work"
+          : "peak · "+Math.round(crit-hot.c)+"° headroom"),
         hot?Math.min(100,Math.round(hot.c/crit*100)):null, tb)+
       tile("cpu", cpuPct!=null?band(cpuPct,70,90):"", (cpuPct!=null?Math.round(cpuPct):"—"), "%",
         "CPU"+(src.cpu&&src.cpu.load?" · load "+src.cpu.load[0].toFixed(2):""),
@@ -2540,9 +2557,13 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     disk: { key:"disk",  label:"disk used",   unit:"%",  dp:1, bottom:0, top:function(){ return 100; } },
     // Room temperature is the floor that means anything for a laptop — a 0°C
     // baseline would spend half the plot on a range the box can never reach.
+    // Scaled to keep the governor's thresholds on screen even when the box is
+    // cold — "how close is it to being throttled" is the question this graph is
+    // asked, and an axis that stops at 50°C cannot answer it.
     temp: { key:"temp",  label:"temp",        unit:"°C", dp:0, bottom:20,
             top:function(peak){ var c=(HH.live&&(HH.live.temps||[]).reduce(function(a,t){return Math.max(a,t.crit||0);},0))||100;
-                                return Math.max(60, Math.min(c, Math.ceil((peak+8)/10)*10)); } },
+                                var lim=(HH.live&&HH.live.thermal&&HH.live.thermal.limits)||{pause:78};
+                                return Math.min(c, Math.max(60, lim.pause+8, Math.ceil((peak+8)/10)*10)); } },
     power:{ key:"watts", label:"power draw",  unit:"W",  dp:1, bottom:0, top:function(peak){ return Math.max(15, Math.ceil((peak*1.15)/5)*5); } },
   };
   var RANGE_LABEL={ "1h":"last hour", "6h":"last 6 hours", "24h":"last 24 hours", "7d":"last 7 days", "30d":"last 30 days" };
@@ -2669,6 +2690,18 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     $("#hhgrid").innerHTML=[0.25,0.5,0.75].map(function(f){ var yy=(H*f).toFixed(0);
       return '<line x1="0" y1="'+yy+'" x2="'+W+'" y2="'+yy+'"/>'; }).join("");
 
+    // On the temperature graph, show where the governor intervenes. Without them
+    // the line is just a number going up and down with no sense of what is close.
+    var lim=(HH.live&&HH.live.thermal&&HH.live.thermal.limits)||null;
+    $("#hhlimits").innerHTML = (HH.metric==="temp"&&lim)? [
+      { c:lim.defer, cls:"warn", label:"holds new work" },
+      { c:lim.pause, cls:"stop", label:"pauses jobs" },
+    ].filter(function(l){ return l.c<=top && l.c>=bot; }).map(function(l){
+      var yy=y(l.c).toFixed(1);
+      return '<line class="hh-lim '+l.cls+'" x1="0" y1="'+yy+'" x2="'+W+'" y2="'+yy+'"/>'+
+        '<text class="hh-limt '+l.cls+'" x="3" y="'+(y(l.c)-3).toFixed(1)+'">'+l.c+'° '+l.label+'</text>';
+    }).join("") : "";
+
     var fmt=function(v){ return v==null? "—" : v.toFixed(M.dp)+M.unit; };
     // Headline is the live reading where there is one; the graph is the history.
     var liveV=null, L=HH.live;
@@ -2689,6 +2722,12 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
 
     var note="";
     if(banded) note="Line is the average per "+bucketLabel(d.bucketSec)+" block; the paler band above it is the peak in that block. ";
+    if(HH.metric==="temp"){
+      var T=HH.live&&HH.live.thermal;
+      if(T) note+="Dispatcher holds new jobs above "+T.limits.defer+"°C and pauses a running one at "+T.limits.pause+
+        "°C until it cools to "+T.limits.resume+"°C — under HP's own 81°C firmware trip, well under the CPU's "+T.critC+"°C limit."+
+        (T.idleBaselineC!=null? " Idle floor is "+T.idleBaselineC+"°C; if that creeps up over months it is heatsink dust." : "");
+    }
     if(HH.metric==="power"){
       var e=d.energy, p=rate();
       note+=(e.kwh? e.kwh.toFixed(2)+" kWh over the "+RANGE_LABEL[HH.range]+" ≈ "+gbp(e.kwh*p/100)+" at "+p+"p (unit rate only). " : "")+
