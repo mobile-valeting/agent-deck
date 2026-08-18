@@ -44,6 +44,20 @@ function verifyInitData(initData) {
   if (ALLOWED_USER && String(user && user.id) !== String(ALLOWED_USER)) return { ok: false, reason: 'user not allowed' };
   return { ok: true, user };
 }
+const mirrorInflight = { phone: null, desktop: null };
+// On-demand phone mirror: the deck polls while you watch, and this stops scrcpy
+// once it has not been asked for a frame in a while. 12s is comfortably longer
+// than the 1.2s poll (so a slow frame never reaps a live view) and short enough
+// that closing the app puts the phone back to sleep almost immediately.
+let phoneWantedAt = 0;
+setInterval(() => {
+  if (!phoneWantedAt || Date.now() - phoneWantedAt < 12000) return;
+  phoneWantedAt = 0;
+  try {
+    const mlib = require('/opt/empire/automation-lab/automations/machine/lib.js');
+    mlib.sshAsync('sudo -n systemctl stop phone-mirror', { timeout: 20000 }).catch(() => {});
+  } catch { /* laptop unreachable: it is not running scrcpy either */ }
+}, 4000).unref?.();
 let lastLoggedUser = null;
 const leadHits = new Map(); // ip -> [timestamps] for /api/lead rate limiting
 function auth(req) {
@@ -114,15 +128,27 @@ function proxyHealth() {
 // to be doing real work. `ageSec` lets the card show its own staleness instead.
 const MACHINE_TELEMETRY = process.env.MACHINE_TELEMETRY
   || '/opt/empire/automation-lab/data/machine/telemetry.json';
+// The VPS probe is the same idea one box closer to home: it runs locally rather
+// than over SSH, but the deck still reads its FILE, so a card that is refreshing
+// every 7s never costs a `ps`, a `df` and a health lookup per refresh.
+const VPS_TELEMETRY = process.env.VPS_TELEMETRY
+  || '/opt/empire/automation-lab/data/vps/telemetry.json';
 
-function buildHardware() {
+function readTelemetry(file) {
   let t;
-  try { t = JSON.parse(fs.readFileSync(MACHINE_TELEMETRY, 'utf8')); }
-  catch { return { machines: [], error: 'no telemetry yet — machine probe has not run' }; }
+  try { t = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; }
   const ageSec = Math.max(0, Math.round((Date.now() - new Date(t.probedAt)) / 1000));
   // Two missed probes: report it as unknown rather than showing a confident old
-  // temperature, which is the one number that must never be quietly stale.
-  return { machines: [{ ...t, ageSec, stale: ageSec > 360 }] };
+  // reading, which is the one failure mode that misleads instead of merely omitting.
+  return { ...t, ageSec, stale: ageSec > 360 };
+}
+
+function buildHardware() {
+  // VPS first. It is the box everything actually runs on, so it is the one whose
+  // state answers "is the empire up" — the laptop being asleep is a normal Tuesday.
+  const machines = [readTelemetry(VPS_TELEMETRY), readTelemetry(MACHINE_TELEMETRY)].filter(Boolean);
+  if (!machines.length) return { machines: [], error: 'no telemetry yet — neither probe has run' };
+  return { machines };
 }
 
 // ---- Machine history (the graph behind the Hardware stat tiles) -------------
@@ -131,6 +157,15 @@ function buildHardware() {
 // size on the wire as an hour, and integrates the wattage into energy + cost.
 const MACHINE_HISTORY = process.env.MACHINE_HISTORY
   || '/opt/empire/automation-lab/data/machine/history.jsonl';
+const VPS_HISTORY = process.env.VPS_HISTORY
+  || '/opt/empire/automation-lab/data/vps/history.jsonl';
+// Which series each box records. They diverge because the questions do: a KVM guest
+// has no temperature to read and no electricity bill of its own, and the laptop has
+// no transfer allowance to blow through.
+const HISTORY_SOURCES = {
+  machine: { file: MACHINE_HISTORY, series: [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['temp', 'k'], ['watts', 'w']] },
+  vps: { file: VPS_HISTORY, series: [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['net', 'n']] },
+};
 const RANGES = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000 };
 // Ofgem-cap-ish unit rate. Only a default: the deck lets Tris type his real one,
 // and standing charge is deliberately excluded — it is owed whether the laptop
@@ -142,8 +177,8 @@ const BUCKETS = 120;
 // hours of energy billed at whatever it was drawing before it went dark.
 const MAX_GAP_SEC = 600;
 
-function readMachineHistory(sinceSec) {
-  let raw; try { raw = fs.readFileSync(MACHINE_HISTORY, 'utf8'); } catch { return []; }
+function readMachineHistory(sinceSec, file = MACHINE_HISTORY) {
+  let raw; try { raw = fs.readFileSync(file, 'utf8'); } catch { return []; }
   const out = [];
   for (const line of raw.split('\n')) {
     if (!line) continue;
@@ -153,30 +188,35 @@ function readMachineHistory(sinceSec) {
   return out;
 }
 
-/** Watt-hours in a run of samples, plus how much of the window they actually cover. */
-function integrate(rows) {
-  let wh = 0, coveredSec = 0, prevT = null;
+/**
+ * Integrate a per-second rate over a run of samples, plus how much of the window
+ * they actually cover. `w` is watts → watt-hours; on the VPS the same arithmetic
+ * turns bytes-per-second into bytes transferred.
+ */
+function integrate(rows, key = 'w', perHour = true) {
+  let sum = 0, coveredSec = 0, prevT = null;
   for (const r of rows) {
     const dt = prevT == null ? 0 : Math.min(r.t - prevT, MAX_GAP_SEC);
     prevT = r.t;
-    if (!dt || r.w == null) continue;
-    wh += (r.w * dt) / 3600;
+    if (!dt || r[key] == null) continue;
+    sum += perHour ? (r[key] * dt) / 3600 : r[key] * dt;
     coveredSec += dt;
   }
-  return { wh, coveredSec };
+  return { wh: sum, sum, coveredSec };
 }
 
-function buildMachineHistory(range) {
+function buildMachineHistory(range, machine = 'machine') {
+  const src = HISTORY_SOURCES[machine] || HISTORY_SOURCES.machine;
   const span = RANGES[range] || RANGES['24h'];
   const to = Math.floor(Date.now() / 1000);
   const from = to - span;
-  const rows = readMachineHistory(from);
+  const rows = readMachineHistory(from, src.file);
 
   // Every bucket carries a mean AND a peak. A 30-day window puts six hours in one
   // bucket, where a mean alone hides the spike that matters and a peak alone makes
   // an idle laptop look permanently hot — the deck draws the peak as a band behind
   // the mean line so both are on screen and neither is a lie.
-  const SERIES = [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['temp', 'k'], ['watts', 'w']];
+  const SERIES = src.series;
   const bucketSec = Math.max(120, Math.ceil(span / BUCKETS));
   const buckets = new Map();
   const stat = {};
@@ -216,9 +256,28 @@ function buildMachineHistory(range) {
     stats[name] = s.n ? { min: round(s.min, 2), avg: round(s.sum / s.n, 2), max: round(s.max, 2), n: s.n } : null;
   }
 
+  const allRows = readMachineHistory(0, src.file);
+  const first = allRows[0];
+
+  // The VPS has no wattage to integrate; its equivalent question is how much of the
+  // month's transfer allowance this window ate, so integrate the two rate series
+  // into bytes instead and leave the energy/cost block off entirely.
+  if (machine === 'vps') {
+    const all = integrate(rows, 'n', false);
+    return {
+      machine, range, from, to, bucketSec, samples: rows.length, points, stats,
+      net: {
+        bytes: all.sum,
+        rxBytes: integrate(rows, 'r', false).sum,
+        txBytes: integrate(rows, 'x', false).sum,
+        coveredSec: all.coveredSec, coverage: Math.min(1, all.coveredSec / span),
+        since: first ? first.t : null,
+      },
+    };
+  }
+
   const win = integrate(rows);
-  const all = integrate(readMachineHistory(0));
-  const first = readMachineHistory(0)[0];
+  const all = integrate(allRows);
   const coverage = Math.min(1, win.coveredSec / span);
   // Project from what was actually measured, not from elapsed time — with the
   // laptop off half the window, its measured average is the honest basis for
@@ -226,7 +285,7 @@ function buildMachineHistory(range) {
   const avgW = win.coveredSec ? (win.wh * 3600) / win.coveredSec : null;
 
   return {
-    range, from, to, bucketSec, samples: rows.length, points, stats,
+    machine, range, from, to, bucketSec, samples: rows.length, points, stats,
     energy: {
       kwh: Math.round(win.wh) / 1000, coveredSec: win.coveredSec, coverage,
       avgW: avgW == null ? null : Math.round(avgW * 100) / 100,
@@ -313,8 +372,18 @@ const server = http.createServer(async (req, res) => {
 
   if (p === '/data.json') {
     const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
-    try { const d = fs.readFileSync(path.join(ATOM, 'state', 'dashboard.json'), 'utf8');
-      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return res.end(d); }
+    try {
+      const d = JSON.parse(fs.readFileSync(path.join(ATOM, 'state', 'dashboard.json'), 'utf8'));
+      // Desk power drives the home screen's main button, so it has to ride THIS
+      // poll — the full hardware payload only rides /outsourced.json, which is not
+      // fetched until that view is opened. This is a file read of telemetry the
+      // probe already wrote, not a trip to the laptop.
+      try {
+        const t = readTelemetry(MACHINE_TELEMETRY);
+        d.desk = (t && t.online && !t.stale && t.desk) ? t.desk : null;
+      } catch { d.desk = null; }
+      return sendJSON(res, 200, d);
+    }
     catch { return sendJSON(res, 404, { error: 'no dashboard.json yet — waiting for first tick' }); }
   }
 
@@ -359,8 +428,10 @@ const server = http.createServer(async (req, res) => {
   // 30-day window is a lot of file to read for a card nobody has expanded.
   if (p === '/machine-history.json') {
     const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
-    const range = new URL(req.url, `http://${req.headers.host}`).searchParams.get('range') || '24h';
-    try { return sendJSON(res, 200, buildMachineHistory(range)); }
+    const q = new URL(req.url, `http://${req.headers.host}`).searchParams;
+    const range = q.get('range') || '24h';
+    const machine = q.get('machine') === 'vps' ? 'vps' : 'machine';
+    try { return sendJSON(res, 200, buildMachineHistory(range, machine)); }
     catch (e) { return sendJSON(res, 500, { error: 'history build failed', detail: String(e) }); }
   }
 
@@ -512,6 +583,110 @@ const server = http.createServer(async (req, res) => {
     });
   }
 
+  // ---- Desk power: the laptop's screen + USB peripherals, as one switch -------
+  // Driven from the phone, so it has to feel like a switch and not a request. The
+  // work is one command over an SSH connection machine/lib.js keeps multiplexed
+  // and warm, which is ~0.1-0.3s rather than the 0.3-2.6s a fresh handshake costs.
+  //
+  // Deliberately async: `ssh` in that module is spawnSync, and this server is
+  // single-threaded — a sync call here would freeze every other request for the
+  // length of the round trip, which on a bad Tailscale day was 20 seconds.
+  //
+  // Safe to drive blind: the laptop's built-in keyboard and touchpad are on the
+  // internal bus, not the hub being switched, so there is no way to lock the box
+  // out of reach of its own keyboard.
+  // ---- Live view (a frame of the laptop's screen, or of the phone it drives) --
+  //
+  // Deliberately NOT VNC. The noVNC route works but costs a password prompt and a
+  // trip out to another page, which is three taps and a keyboard for the question
+  // "is it still going". This hands back one JPEG, so the deck can show the screen
+  // inline under the machine card and stay a single surface.
+  //
+  // Two consequences worth stating: it goes over the SAME ssh hop the rest of the
+  // Hardware card uses, so it works from ANY device that can open the deck rather
+  // than only from one on the tailnet; and it is view-only, which the fallback
+  // mirrors still exist to cover.
+  //
+  // base64 because sshAsync speaks text — raw JPEG bytes through it come back
+  // mangled. ~33% overhead on a 5-13KB frame is not worth a second transport.
+  const MIRROR_SRC = {
+    // :1 is the headless display the phone mirror draws on; we own it, no cookie.
+    // The phone mirror is ON DEMAND. It stays disabled at boot and is started by
+    // the first frame request, because scrcpy holds the phone's screen on and the
+    // hub only trickles ~100mA — left running it flattens the phone (it did, on
+    // 2026-08-18, from 44% to 3%). The reaper below stops it again once nobody is
+    // looking, so the phone is only ever awake while you are watching it.
+    //
+    // And it refuses below 20%: the whole failure was a mirror that kept drawing
+    // while the battery keeper was already trying to charge. Starting it in that
+    // state would just re-run the incident.
+    phone: `systemctl is-active --quiet phone-mirror || { `
+      + `L=$(adb -s 192.168.1.119:5555 shell dumpsys battery 2>/dev/null | tr -d '\r' | awk '/level:/{print $2}'); `
+      // Fails CLOSED. An unreadable battery is not permission to start: on the day
+      // this was written the read came back empty for a few seconds while the phone
+      // re-enumerated on USB, and an empty-means-go guard cheerfully started scrcpy
+      // on a 7% phone. No reading, no mirror.
+      + `if [ -z "$L" ] || [ "$L" -lt 20 ]; then echo "LOWBATT:` + "${L:-?}" + `"; exit 0; fi; `
+      + `sudo -n systemctl start phone-mirror; `
+      // Wait for the display to actually exist rather than sleeping a guessed 3s —
+      // ffmpeg hitting :1 a moment early fails the whole request with a confusing
+      // "Cannot open display" that looks nothing like "still starting up".
+      + `for _ in $(seq 40); do [ -e /tmp/.X11-unix/X1 ] && break; sleep 0.25; done; sleep 2; }; `
+      + `ffmpeg -loglevel error -f x11grab -i :1 -frames:v 1 -vf scale=360:-1 -q:v 6 -f mjpeg - | base64 -w0`,
+    // :0 belongs to lightdm, so reading it needs that session's auth cookie.
+    desktop: "sudo -n env XAUTHORITY=/var/run/lightdm/root/:0 ffmpeg -loglevel error -f x11grab -i :0 -frames:v 1 -vf scale=640:-1 -q:v 6 -f mjpeg - | base64 -w0",
+  };
+  // One capture per source at a time. The deck polls on a timer, and a slow frame
+  // on a 2-core box would otherwise let requests stack until ffmpeg is competing
+  // with itself for the CPU it is trying to photograph.
+  if (p === '/api/mirror' && req.method === 'GET') {
+    const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
+    const q = new URL(req.url, `http://${req.headers.host}`).searchParams;
+    const src = MIRROR_SRC[q.get('src')] ? q.get('src') : null;
+    if (!src) return sendJSON(res, 400, { error: 'src must be phone|desktop' });
+    let mlib; try { mlib = require('/opt/empire/automation-lab/automations/machine/lib.js'); }
+    catch (e) { return sendJSON(res, 500, { error: 'machine lib unavailable' }); }
+    if (!mirrorInflight[src]) {
+      mirrorInflight[src] = mlib.sshAsync(MIRROR_SRC[src], { timeout: 20000 })
+        .finally(() => { mirrorInflight[src] = null; });
+    }
+    if (src === 'phone') phoneWantedAt = Date.now();
+    const r = await mirrorInflight[src];
+    if (!r.ok || !r.out) return sendJSON(res, 502, { error: 'no frame', detail: String(r.err || '').slice(0, 200) });
+    // Told, not guessed: the laptop reports the level it refused at, so the deck
+    // can say "phone at 8%" instead of a generic failure the user cannot act on.
+    const low = /^LOWBATT:(\d+|\?)/m.exec(r.out.trim());
+    if (low) {
+      phoneWantedAt = 0;
+      return sendJSON(res, 409, { error: low[1] === '?'
+        ? "can't read the phone's battery — not starting"
+        : `phone at ${low[1]}% — charging first` });
+    }
+    const buf = Buffer.from(r.out.trim(), 'base64');
+    // A truncated or empty grab decodes to a few stray bytes rather than failing,
+    // and an <img> given those shows a broken icon with no way to tell why.
+    if (buf.length < 512) return sendJSON(res, 502, { error: 'frame too small — display may be gone' });
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-store' });
+    return res.end(buf);
+  }
+
+  if (p === '/api/desk' && req.method === 'POST') {
+    const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
+    let j = {}; try { j = JSON.parse(await readBody(req) || '{}'); } catch {}
+    const action = ['on', 'off', 'toggle', 'status'].includes(j.action) ? j.action : null;
+    if (!action) return sendJSON(res, 400, { error: 'action must be on|off|toggle|status' });
+    let mlib; try { mlib = require('/opt/empire/automation-lab/automations/machine/lib.js'); }
+    catch (e) { return sendJSON(res, 500, { error: 'machine lib unavailable', detail: String(e.message || e) }); }
+    const r = await mlib.sshAsync(`/usr/local/bin/desk ${action}`, { timeout: 25000 });
+    if (!r.ok) return sendJSON(res, 502, { error: 'laptop unreachable', detail: r.err.slice(0, 200) });
+    // `status` answers JSON, the verbs answer a bare word; normalise so the button
+    // gets the same shape whichever it called.
+    let state = r.out;
+    try { const parsed = JSON.parse(r.out); state = parsed.state; return sendJSON(res, 200, { ok: true, action, state, detail: parsed }); }
+    catch {}
+    return sendJSON(res, 200, { ok: true, action, state });
+  }
+
   // ---- Public lead capture (unauthenticated on purpose — fed by public venture
   // sites, e.g. the valeting location-page network on GitHub Pages) ----------
   if (p === '/api/lead' && req.method === 'OPTIONS') {
@@ -554,7 +729,17 @@ const server = http.createServer(async (req, res) => {
   if (!full.startsWith(STATIC_DIR)) return sendJSON(res, 403, { error: 'forbidden' });
   fs.readFile(full, (err, data) => {
     if (err) return sendJSON(res, 404, { error: 'not found' });
-    res.writeHead(200, { 'content-type': CT[path.extname(full)] || 'application/octet-stream' });
+    // Telegram's webview keeps a Mini App page across opens, and with no cache
+    // header at all a browser is free to heuristically cache it for as long as it
+    // likes. That turns "I shipped a fix" into "Tris still sees the old deck and
+    // has no way to know" — the failure mode where the deck lies about itself.
+    // no-cache is revalidate-every-time, NOT no-store: the 304 still saves the
+    // 235KB transfer when nothing has changed.
+    const ext = path.extname(full);
+    res.writeHead(200, {
+      'content-type': CT[ext] || 'application/octet-stream',
+      'cache-control': ext === '.html' ? 'no-cache' : 'max-age=300',
+    });
     res.end(data);
   });
 });

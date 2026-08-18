@@ -641,6 +641,20 @@ body::after{ width:64vw; height:64vw; max-width:360px; max-height:360px; bottom:
 @media (prefers-reduced-motion:reduce){ .needbang{ animation:none; } }
 
 /* ===== "needed to finish" — cyan to-do variant of the alert button ===== */
+/* Atom system row — demoted from the hero button. It is a set-and-forget control
+   that has been left running for weeks, so it reads as a status row with a switch
+   rather than the centre of the screen. Quiet border by default; it only picks up
+   the good colour when it is actually live, so a paused Atom still looks unusual. */
+.atomrow{ display:flex; align-items:center; gap:13px; width:100%; padding:11px 14px;
+  border:1px solid var(--border); border-radius:14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 42%),var(--bg1);
+  transition:border-color .2s ease; }
+.atomrow .atxt{ flex:1; display:flex; flex-direction:column; gap:2px; min-width:0; }
+.atomrow .atxt b{ font-size:13.5px; font-weight:720; letter-spacing:-.1px; color:var(--ink); }
+.atomrow .asub{ font-family:var(--mono); font-size:9.5px; color:var(--ink-mut); letter-spacing:.3px; }
+.atomrow.live{ border-color:rgba(52,224,140,.24); }
+.atomrow.live .atxt b{ color:var(--good); }
+
 .needbtn.finish{ background:rgba(46,230,255,.07); border-color:rgba(46,230,255,.32);
   box-shadow:0 0 0 1px rgba(46,230,255,.1), 0 10px 28px rgba(0,0,0,.35), 0 0 32px -12px rgba(46,230,255,.45); }
 .needbtn.finish .needbang{ background:var(--accent); color:#00222b; font-size:15px; animation:none; box-shadow:0 0 14px rgba(46,230,255,.55); }
@@ -683,10 +697,49 @@ body::after{ width:64vw; height:64vw; max-width:360px; max-height:360px; bottom:
 #view-deck, #view-biz, #view-out{ flex:0 0 100%; min-width:100%; scroll-snap-align:center; scroll-snap-stop:always; display:flex !important; }
 #view-out{ flex-direction:column; gap:14px; }
 
-/* ===== Hardware (the Mint laptop) =====
+/* ===== Hardware (the VPS and the Mint laptop) =====
    De-boxed on purpose: the machine name, verdict and stat row sit straight on
    the canvas, and only the process log keeps a surface. Glow is reserved for the
    live/offline dot and a critical flag — everything else stays quiet. */
+
+/* machine switch — two boxes, one card. Tabs rather than two stacked cards
+   because the stat row is the thing being compared, and on a phone a second card
+   would push it a screen away. Each tab carries its own health dot so the one you
+   are NOT looking at can still shout. */
+.hwtabs{ display:flex; gap:6px; padding:0 2px 2px; }
+.hwtab{ display:flex; align-items:center; gap:6px; font:inherit; font-size:11.5px; font-weight:600;
+  color:var(--ink-mut); background:none; border:1px solid transparent; border-radius:999px;
+  padding:5px 11px 5px 9px; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:color .18s ease, border-color .18s ease, background .18s ease; }
+.hwtab .td{ width:6px; height:6px; border-radius:50%; background:var(--ink-mut); flex:0 0 auto; }
+.hwtab .td.up{ background:var(--good); }
+.hwtab .td.warn{ background:var(--gold,#e8b33a); }
+.hwtab .td.down{ background:var(--danger); box-shadow:0 0 7px rgba(207,22,38,.6); }
+.hwtab.on{ color:var(--ink); border-color:rgba(79,233,255,.28); background:var(--accent-sft); }
+
+/* subscription strip — the VPS answer to the laptop's running-cost line. Same
+   shape, because it answers the same question: what is this box costing, and
+   when does that come round again. */
+.hwsub{ display:flex; align-items:stretch; border:1px solid var(--border); border-radius:var(--r-ctl);
+  background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 42%),var(--bg1); overflow:hidden; }
+.hwsub .hs{ flex:1; padding:11px 13px; min-width:0; }
+.hwsub .hs + .hs{ border-left:1px solid var(--border); background:rgba(0,0,0,.16); }
+.hwsub .hsk{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase; color:var(--ink-mut); }
+.hwsub .hsv{ font-family:var(--mono); font-size:17px; font-weight:650; letter-spacing:-.5px; margin-top:3px;
+  font-variant-numeric:tabular-nums; }
+.hwsub .hsv.soon{ color:var(--gold,#e8b33a); }
+.hwsub .hsv.now{ color:var(--good); }
+.hwsub .hss{ font-size:10.5px; color:var(--ink-mut); line-height:1.35; margin-top:2px; }
+/* an estimated date must never read like a known one */
+.hwsub .est{ font-family:var(--mono); font-size:8.5px; letter-spacing:.6px; text-transform:uppercase;
+  color:var(--gold,#e8b33a); opacity:.8; }
+
+/* service roll-up — the VPS's version of the laptop's process list, and the more
+   important of the two: on this box "what is running" means "what still earns". */
+.svcline{ display:flex; align-items:baseline; gap:8px; padding:6px 0; }
+.svcline .sn{ font-size:11.5px; color:var(--ink-2); }
+.svcline .sc{ margin-left:auto; font-family:var(--mono); font-size:10.5px; color:var(--good); flex:0 0 auto; }
+.svcline .sc.bad{ color:var(--danger); }
 .hwhead{ display:flex; align-items:baseline; gap:9px; padding:2px 4px 0; }
 .hwhead .hwn{ font-size:17px; font-weight:750; letter-spacing:-.3px; }
 .hwhead .hwr{ font-size:11px; color:var(--ink-mut); }
@@ -707,6 +760,123 @@ body::after{ width:64vw; height:64vw; max-width:360px; max-height:360px; bottom:
 .hwrec.busy .rh{ color:var(--accent); }
 .hwrec .rk{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase;
   color:var(--ink-mut); display:block; margin-bottom:5px; }
+
+/* desk power — the only thing on this card that reaches out and CHANGES the
+   hardware instead of reporting it, so it gets a real button rather than another
+   tile. Tap target is deliberately larger than the stat tiles: this is driven
+   one-handed from a phone, often without looking at the laptop. */
+.hwdesk{ display:flex; align-items:center; gap:11px; padding:10px 12px;
+  border:1px solid var(--border); border-radius:var(--r-ctl);
+  background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 42%),var(--bg1); }
+.hwdesk .dinfo{ flex:1; min-width:0; }
+.hwdesk .dk{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase;
+  color:var(--ink-mut); display:block; }
+.hwdesk .dstate{ display:flex; align-items:center; gap:6px; margin-top:4px;
+  font-size:12.5px; font-weight:640; letter-spacing:-.1px; }
+.hwdesk .dd{ width:6px; height:6px; border-radius:50%; background:var(--ink-mut); flex:0 0 auto; }
+.hwdesk .dd.on{ background:var(--good); box-shadow:0 0 7px rgba(52,224,140,.5); }
+.hwdesk .dbtn{ font:inherit; font-size:12px; font-weight:660; letter-spacing:-.1px; color:var(--ink);
+  background:var(--bg2); border:1px solid var(--border); border-radius:999px;
+  padding:9px 16px; cursor:pointer; flex:0 0 auto; white-space:nowrap;
+  -webkit-tap-highlight-color:transparent;
+  transition:border-color .18s ease, background .18s ease, color .18s ease, transform .1s ease; }
+.hwdesk .dbtn:active{ transform:scale(.97); }
+/* Waking the desk is the affirmative action, so it carries the accent; turning it
+   off is the quiet one and stays neutral. */
+.hwdesk .dbtn.wake{ color:var(--accent); border-color:rgba(79,233,255,.34); background:var(--accent-sft); }
+.hwdesk .dbtn.fail{ color:var(--danger); border-color:rgba(255,93,108,.4); background:var(--danger-sft); }
+.hwdesk .dbtn[disabled]{ opacity:.5; cursor:default; }
+
+/* live view — the screen itself, inline.
+   This started as two buttons that opened noVNC in a browser tab. That worked and
+   was wrong: a password prompt and a trip out of the app is three taps and a
+   keyboard to answer "is it still going". So the deck now shows the picture and
+   asks nothing.
+   The frame comes from the deck's own server over the same ssh hop as the rest of
+   this card, which is why there is no "tailnet only" stamp any more — it renders
+   anywhere the deck opens. It is also why it is view-only; the noVNC mirrors are
+   still there behind it for the times you need to actually touch something. */
+.hwmir{ padding:10px 12px 11px; border:1px solid var(--border); border-radius:var(--r-ctl);
+  background:linear-gradient(180deg,rgba(255,255,255,.028),transparent 42%),var(--bg1); }
+.hwmir .mh{ display:flex; align-items:baseline; gap:8px; }
+.hwmir .mk{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.3px; text-transform:uppercase;
+  color:var(--ink-mut); }
+/* The status is the only thing telling you the picture is still arriving — a
+   static screen and a frozen feed look identical. */
+.hwmir .mstat{ margin-left:auto; display:flex; align-items:center; gap:5px;
+  font-family:var(--mono); font-size:8.5px; letter-spacing:1.1px; text-transform:uppercase;
+  color:var(--ink-mut); }
+.hwmir .mstat .sd{ width:5px; height:5px; border-radius:50%; background:var(--ink-mut); }
+.hwmir .mstat.live{ color:var(--good); }
+.hwmir .mstat.live .sd{ background:var(--good); animation:mpulse 1.2s ease-in-out infinite; }
+.hwmir .mstat.err{ color:var(--danger); }
+.hwmir .mstat.err .sd{ background:var(--danger); }
+@keyframes mpulse{ 0%,100%{ opacity:1; } 50%{ opacity:.25; } }
+@media (prefers-reduced-motion:reduce){ .hwmir .mstat.live .sd{ animation:none; } }
+
+/* Source switch. Same pill language as the machine tabs above it, because it is
+   the same kind of choice — which box am I looking at — one level down. */
+.hwmir .msrc{ display:flex; gap:6px; margin-top:8px; }
+.hwmir .msrcb{ font:inherit; font-size:11.5px; font-weight:600; color:var(--ink-mut);
+  background:none; border:1px solid transparent; border-radius:999px; padding:5px 12px;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:color .18s ease, border-color .18s ease, background .18s ease; }
+.hwmir .msrcb.on{ color:var(--ink); border-color:rgba(79,233,255,.28); background:var(--accent-sft); }
+
+/* The stage takes its height from the SOURCE, not one compromise height for both.
+   A 16:9 laptop and a 1:2 phone strip cannot share a box: sized for the laptop the
+   phone comes out a 200px-tall sliver you cannot read, and sized for the phone the
+   laptop floats in a field of black. The card does jump when you switch, which is
+   fine — you asked it to, by tapping the other source. */
+.hwmir .mstage{ display:block; width:100%; margin-top:9px; padding:0; position:relative;
+  border:1px solid var(--border); border-radius:calc(var(--r-ctl) - 3px);
+  background:#05070a; overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:height .22s cubic-bezier(.4,0,.2,1); }
+.hwmir .mstage.src-desktop{ height:190px; }
+.hwmir .mstage.src-phone{ height:440px; }
+@media (prefers-reduced-motion:reduce){ .hwmir .mstage{ transition:none; } }
+.hwmir .mstage img{ width:100%; height:100%; object-fit:contain; display:block; }
+.hwmir .mstage img:not([src]){ visibility:hidden; }
+.hwmir .mhint{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:11.5px; font-weight:600; color:var(--ink-mut); letter-spacing:-.1px; pointer-events:none;
+  text-align:center; padding:0 18px; }
+.hwmir .mstage.playing .mhint{ display:none; }
+
+/* expand — a corner control on the stage, not another row. The card is already
+   three stacked things; a fourth full-width button for something you use
+   occasionally would cost more than it earns. */
+.hwmir .mexp{ position:absolute; top:7px; right:7px; z-index:2; display:flex; align-items:center;
+  justify-content:center; width:30px; height:30px; padding:0; color:var(--ink);
+  background:rgba(8,11,15,.62); border:1px solid var(--border); border-radius:9px;
+  cursor:pointer; -webkit-tap-highlight-color:transparent;
+  transition:background .18s ease, border-color .18s ease; }
+.hwmir .mexp svg{ width:15px; height:15px; }
+.hwmir .mexp:active{ transform:scale(.94); }
+
+/* Fullscreen is a fixed overlay, NOT requestFullscreen(). Element fullscreen is
+   not honoured in Telegram's iOS webview, so the real API would work on the
+   desktop deck and silently do nothing on the phone — which is the device this
+   is for. A positioned layer behaves identically everywhere. */
+.mfull{ position:fixed; inset:0; z-index:90; display:flex; flex-direction:column;
+  background:#05070a;
+  padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom); }
+.mfull[hidden]{ display:none; }
+.mfull .ftop{ display:flex; align-items:center; gap:10px; padding:11px 13px 9px; }
+.mfull .fttl{ font-family:var(--mono); font-size:9px; letter-spacing:1.3px; text-transform:uppercase;
+  color:var(--ink-mut); }
+.mfull .fclose{ margin-left:auto; display:flex; align-items:center; gap:6px;
+  font:inherit; font-size:12px; font-weight:640; color:var(--ink);
+  background:var(--bg2); border:1px solid var(--border); border-radius:999px;
+  padding:7px 13px 7px 10px; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.mfull .fclose svg{ width:14px; height:14px; }
+/* The stage takes every pixel left over, and the frame is contained inside it, so
+   turning the phone sideways fills the screen with a landscape desktop for free. */
+.mfull .fstage{ flex:1; min-height:0; position:relative; display:flex; align-items:center;
+  justify-content:center; width:100%; padding:0 6px 10px; background:none; border:0;
+  cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.mfull .fstage img{ max-width:100%; max-height:100%; object-fit:contain; display:block; }
+.mfull .fhint{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  font-size:12.5px; font-weight:600; color:var(--ink-mut); pointer-events:none; }
 
 /* stat row — numbers are mono, labels are not */
 .hwstat{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
@@ -752,7 +922,7 @@ body::after{ width:64vw; height:64vw; max-width:360px; max-height:360px; bottom:
 .hc-u{ font-family:var(--mono); font-size:9px; color:var(--ink-mut); }
 
 /* both panels set their own display, which would otherwise beat the [hidden] attribute */
-.hwcost[hidden], .hwhist[hidden]{ display:none; }
+.hwcost[hidden], .hwhist[hidden], .hwsub[hidden]{ display:none; }
 
 /* history graph — a longer-memory task manager, so it reads left-to-right in time
    and keeps its numbers in the same mono as the tiles above it */
@@ -1050,14 +1220,19 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   <div class="gstat" id="gstat"></div>
   <div class="missionstats" id="missionstats"></div>
   <div class="card core" id="core">
-    <div class="lbl top" id="corelbl">system standby</div>
-    <button class="powerbtn" id="powerbtn" aria-label="Toggle agents">
+    <div class="lbl top" id="corelbl">desk power</div>
+    <button class="powerbtn" id="powerbtn" aria-label="Toggle desk power">
       <span class="ring">
         <svg class="glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v9"/><path d="M6.5 7a8 8 0 1 0 11 0"/></svg>
       </span>
-      <span class="core-state" id="corestate">TAP TO START</span>
+      <span class="core-state" id="corestate">TAP TO WAKE</span>
     </button>
-    <div class="sub" id="coresub"><b>0</b> of <b>0</b> agents active</div>
+    <div class="sub" id="coresub">checking accessories…</div>
+  </div>
+
+  <div class="atomrow" id="atomrow">
+    <div class="atxt"><b>Atom system</b><span class="asub" id="atomsub">0 of 0 agents active</span></div>
+    <div class="switch" id="atomtgl" role="switch" aria-checked="false" aria-label="Toggle Atom system" tabindex="0"><span class="knob"></span></div>
   </div>
 
   <button class="needbtn finish" id="neededbtn" style="display:none;">
@@ -1245,11 +1420,19 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
 
   <div id="view-out" hidden>
     <div class="bizhead">Hardware<span class="bizsub" id="hwsub">machines we own</span></div>
+    <!-- One tab per box. Rewritten on every poll so a machine going down changes
+         the tab you are not looking at, not just the card you are. -->
+    <div class="hwtabs" id="hwtabs"></div>
     <!-- The machine card is split around the graph on purpose: tapping a stat tile
          has to open its history directly underneath the tile, not below a process
          list the length of a phone screen. #hwbox is the head/verdict/tiles,
          #hwbox2 is everything that reads as detail. -->
     <div id="hwbox"><div class="bizloading">Loading…</div></div>
+
+    <!-- VPS only: what the box costs and when that comes round again, beside the
+         5-hour Claude window every automation on it spends from. Both are clocks
+         that run out, which is the only reason they share a strip. -->
+    <div id="hwsubs" class="hwsub" hidden></div>
 
     <!-- Running cost: always on, because "what does leaving it on cost me" is a
          standing question, not something you go looking for. Tapping it graphs
@@ -1509,21 +1692,48 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     });
   }
 
+  // Atom's own state. It no longer owns the hero button — that drives the desk now
+  // — so this paints the header pill and the switch row underneath.
   function renderCore(){
-    var core = $("#core"), pill = $("#statepill");
+    var pill = $("#statepill");
+    if (state.power){ pill.className = "statepill live"; $("#statetxt").textContent = "RUNNING"; }
+    else { pill.className = "statepill"; $("#statetxt").textContent = "STANDBY"; }
+    renderAtomRow();
+  }
+
+  function renderAtomRow(){
+    var row = $("#atomrow"), tg = $("#atomtgl");
+    if (!row || !tg) return;
     var act = activeAgents().length, total = state.agents.length;
-    if (state.power){
-      core.classList.add("on");
-      $("#corelbl").textContent = "system running";
-      $("#corestate").textContent = "TAP TO STOP";
-      pill.className = "statepill live"; $("#statetxt").textContent = "RUNNING";
-    } else {
-      core.classList.remove("on");
-      $("#corelbl").textContent = "system standby";
-      $("#corestate").textContent = "TAP TO START";
-      pill.className = "statepill"; $("#statetxt").textContent = "STANDBY";
-    }
-    $("#coresub").innerHTML = "<b>"+act+"</b> of <b>"+total+"</b> agents active";
+    row.classList.toggle("live", !!state.power);
+    tg.classList.toggle("on", !!state.power);
+    tg.setAttribute("aria-checked", state.power ? "true" : "false");
+    $("#atomsub").textContent = (state.power ? "running" : "paused") + " · " + act + " of " + total + " agents active";
+  }
+
+  // ---------- desk power (the hero button) ----------
+  // The big button used to start/stop Atom, which is a set-and-forget system that
+  // has run for weeks — a control nobody touches does not deserve the middle of the
+  // home screen. It now switches the laptop's monitor, keyboard and mouse, and the
+  // line under it reports whether those accessories are actually live.
+  var DESK = null;
+
+  function deskKnown(){ return !!(DESK && DESK.state && DESK.state !== "unknown"); }
+
+  function deskReport(){
+    if (!deskKnown()) return "no link to the laptop";
+    var kb = DESK.hid ? "keyboard &amp; mouse <b>live</b>" : "keyboard &amp; mouse <b>off</b>";
+    var mon = DESK.monitor ? "screen " + esc(String(DESK.monitor).toLowerCase()) : null;
+    return mon ? kb + " · " + mon : kb;
+  }
+
+  function renderDesk(){
+    var core = $("#core"); if (!core) return;
+    var on = deskKnown() && DESK.state !== "off";
+    core.classList.toggle("on", !!on);
+    $("#corelbl").textContent = !deskKnown() ? "desk power" : on ? "desk awake" : "desk asleep";
+    $("#corestate").textContent = !deskKnown() ? "NO LINK" : on ? "TAP TO SLEEP" : "TAP TO WAKE";
+    $("#coresub").innerHTML = deskReport();
   }
 
   function buildChips(){
@@ -1642,13 +1852,36 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     while (body.children.length>40) body.removeChild(body.lastChild);
   }
 
-  $("#powerbtn").addEventListener("click", function(){
+  // Paint the wanted state immediately, then correct from what the server actually
+  // confirms. The round trip is ~0.8s and the button is pressed while looking at the
+  // desk, not the phone — so it has to commit visually at once, and be honest if the
+  // laptop could not be reached rather than leaving a lie on screen.
+  $("#powerbtn").addEventListener("click", async function(){
+    if (!deskKnown()){ toast("No link to the laptop yet", "info"); return; }
+    var want = DESK.state === "off" ? "on" : "off", prev = DESK.state;
+    haptic("medium");
+    DESK.state = want; renderDesk();
+    $("#corestate").textContent = want === "on" ? "WAKING…" : "SLEEPING…";
+    var r = await sysPost("/api/desk", { action: want });
+    if (!r || !r.ok){
+      DESK.state = prev; renderDesk();
+      toast(r && r.error === "laptop unreachable" ? "Laptop unreachable" : "Desk switch failed", "bad");
+      return;
+    }
+    if (r.detail) DESK = Object.assign({}, DESK, r.detail);
+    DESK.state = r.state; renderDesk();
+  });
+
+  function atomToggle(){
     if (LIVE){ liveToggleAtom(); return; }
     state.power=!state.power; save(); haptic("medium");
     renderCore(); renderAgents(); renderTokens(); renderMgr();
     if (state.power){ startLoop(); if (state.mgr.enabled) startMgr(); }
     else { stopLoop(); stopMgr(); }
-  });
+  }
+  $("#atomtgl").addEventListener("click", atomToggle);
+  $("#atomtgl").addEventListener("keydown", function(e){
+    if (e.key==="Enter"||e.key===" "){ e.preventDefault(); atomToggle(); } });
 
   function toggleOverseer(){
     state.mgr.enabled = !state.mgr.enabled; save(); haptic("medium"); renderMgr();
@@ -1787,7 +2020,12 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
 
     state.power = (d.status === "active");
     renderCore();
-    $("#corestate").textContent = state.power ? "TAP TO PAUSE" : "TAP TO START";
+
+    // Desk state rides this poll so the hero button is live on the home screen.
+    // Null means the probe has not seen the laptop recently — the button says so
+    // rather than offering a switch that cannot reach anything.
+    DESK = d.desk ? Object.assign({}, d.desk) : null;
+    renderDesk();
 
     state.tokens = (d.tokens && d.tokens.total) || 0;
     series = []; for (var i=0;i<40;i++){ series.push(Math.round(state.tokens*(0.82+0.18*(i/39)))); }
@@ -1802,7 +2040,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       });
       renderAgents();
       var en = state.agents.filter(function(a){ return a.enabled; }).length;
-      $("#coresub").innerHTML = "<b>"+en+"</b> of <b>"+state.agents.length+"</b> agents enabled";
+      $("#atomsub").textContent = (state.power ? "running" : "paused") + " · " + en + " of " + state.agents.length + " agents enabled";
     }
 
     $("#ovstatetxt").textContent = state.power
@@ -2060,12 +2298,11 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     want ? hapticN("success") : haptic("rigid");
     var ok = await apiPost("/api/control", { action: want ? "resume" : "pause" });
     if (ok){ state.power = want; renderCore();
-      $("#corestate").textContent = want ? "TAP TO PAUSE" : "TAP TO START";
-      $("#coresub").innerHTML = "Atom " + (want ? "resuming" : "pausing") + "…";
+      $("#atomsub").textContent = "Atom " + (want ? "resuming" : "pausing") + "…";
       toast(want ? "Atom resuming — work starting" : "Atom paused", want ? "good" : "info"); setTimeout(loadLive, 1500); }
     else { queueCommand({ type:"atom-control", action: want?"resume":"pause", at:new Date().toISOString() }, "control");
       state.power = want; renderCore();
-      $("#coresub").innerHTML = "queued — no VPS link yet"; }
+      $("#atomsub").textContent = "queued — no VPS link yet"; }
   }
 
   var scrim=$("#scrim"), sheet=$("#sheet");
@@ -2412,6 +2649,15 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   // ---------- hardware (the Mint laptop) ----------
   function gb(n){ return (n/1073741824); }
   function gbs(n){ var v=gb(n); return (v>=100? Math.round(v) : v.toFixed(1)); }
+  // Totals that span megabytes to terabytes: a fixed unit would print "0.0 GB" for
+  // a real 40 MB or "1400 GB" for a real 1.4 TB.
+  function bytesH(n){
+    if(n==null) return "—";
+    if(n>=1099511627776) return (n/1099511627776).toFixed(2)+" TB";
+    if(n>=1073741824) return (n/1073741824).toFixed(n>=10737418240?0:1)+" GB";
+    if(n>=1048576) return Math.round(n/1048576)+" MB";
+    return Math.round(n/1024)+" KB";
+  }
   function dur(sec){
     if(sec==null) return "—";
     var d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60);
@@ -2420,28 +2666,413 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   // Bands are the same everywhere: green is fine, gold means watch it, red means act.
   function band(pct, warn, hot){ return pct>=hot? "hot" : pct>=warn? "warm" : ""; }
 
-  function renderHardware(hwd){
-    var box=$("#hwbox"); if(!box) return;
-    var m=(hwd&&hwd.machines&&hwd.machines[0])||null;
-    if(!m){ box.innerHTML='<div class="bizloading">'+esc((hwd&&hwd.error)||"No machine telemetry yet.")+'</div>';
-      $("#hwbox2").innerHTML=""; $("#hwsub").textContent="no machines reporting"; return; }
+  // Which box's card is on screen. Two machines share one card because the stat
+  // row is what gets compared, and a second card below would put it a screen away
+  // on a phone.
+  var HW={ sel:null };
+  var LAST_HW=null;      // last payload, so a tab tap can redraw without waiting 7s
 
+  function hwHead(m){
     var off=!m.online, stale=m.stale;
-    $("#hwsub").textContent = off? "1 machine · offline" : (stale? "1 machine · stale reading" : "1 machine · online");
-
     var age=m.ageSec==null? "" : (m.ageSec<90? "just now" : Math.round(m.ageSec/60)+"m ago");
-    var head='<div class="hwhead"><span class="hwdot '+(off?"down":stale?"stale":"up")+'"></span>'+
+    return '<div class="hwhead"><span class="hwdot '+(off?"down":stale?"stale":"up")+'"></span>'+
       '<span class="hwn">'+esc(m.label||m.name)+'</span>'+
       '<span class="hwr">'+esc(m.role||"")+'</span>'+
       '<span class="hwage">'+esc(age)+(m.rttMs&&!off? " · "+m.rttMs+"ms":"")+'</span></div>';
+  }
 
-    // verdict — the answer to "what do I do next"
+  // verdict — the answer to "what do I do next"
+  function hwRec(m){
     var rec=m.recommendation||{headline:"—",detail:""};
     var rcls=rec.urgency==="act"?"act":rec.urgency==="busy"?"busy":"";
     var kick=rec.urgency==="busy"?"working":rec.urgency==="act"?"needs you":"recommendation";
-    var recHtml='<div class="hwrec '+rcls+'"><span class="rk">'+kick+'</span>'+
+    return '<div class="hwrec '+rcls+'"><span class="rk">'+kick+'</span>'+
       '<div class="rh">'+esc(rec.headline)+'</div>'+
       (rec.detail?'<div class="rd">'+esc(rec.detail)+'</div>':'')+'</div>';
+  }
+
+  // Each tile is a button: tapping it opens its own history below the row.
+  function hwTile(key,cls,val,unit,label,barPct,barCls){
+    return '<button type="button" class="hb'+(HH.metric===key?" sel":"")+'" data-metric="'+key+'">'+
+      '<div class="hv '+cls+'">'+val+'<small>'+unit+'</small></div><div class="hk">'+label+'</div>'+
+      (barPct!=null?'<div class="hwbar"><i class="'+(barCls||"")+'" style="width:'+barPct+'%"></i></div>':'')+'</button>';
+  }
+
+  // Flags: only things that need a decision get the full two-line treatment.
+  // The note tier (no battery, spinning HDD, pending reboot) is permanent standing
+  // context — true every day, actionable on none of them — so it collapses to one
+  // muted line instead of pushing live data off the screen.
+  function hwFlags(m, off){
+    var flags=(m.flags||[]).filter(function(f){ return !off || f.level==="crit"; });
+    var loud=flags.filter(function(f){ return f.level!=="note"; });
+    var notes=flags.filter(function(f){ return f.level==="note"; });
+    var html=loud.length? '<div class="hwflags">'+loud.map(function(f){
+      return '<div class="hwflag '+f.level+'"><span class="fi">'+esc(f.level)+'</span>'+
+        '<div><div class="fw">'+esc(f.what)+'</div><div class="fy">'+esc(f.why)+'</div></div></div>';
+    }).join("")+'</div>' : '';
+    if(notes.length){
+      html+='<div class="hwnotes"><span class="nk">standing</span>'+notes.map(function(f){
+        return '<span class="nn" title="'+esc(f.why)+'">'+esc(f.what)+'</span>';
+      }).join('<span class="nsep">·</span>')+'</div>';
+    }
+    return html;
+  }
+
+  // Processes, grouped by name. Chrome alone runs 5+ helper processes, and a list
+  // where the same word repeats six times answers "what is it doing" far worse
+  // than one row saying chrome is using 12% across 5 processes.
+  function hwProcs(m, off){
+    var procs=off? [] : (m.procs||[]);
+    var byName={};
+    procs.forEach(function(p){
+      var g=byName[p.name]||(byName[p.name]={name:p.name,cpu:0,mem:0,n:0,pid:p.pid,cmd:p.cmd});
+      g.cpu+=p.cpu; g.mem+=p.mem; g.n++;
+    });
+    var groups=Object.keys(byName).map(function(k){ return byName[k]; })
+      .sort(function(a,b){ return b.cpu-a.cpu || b.mem-a.mem; });
+    return '<div class="log"><div class="lh"><span class="d g"></span><span class="ttl">active processes</span></div>'+
+      '<div class="body">'+(groups.length? groups.map(function(p){
+        var busy=p.cpu>=5;
+        return '<div class="procrow'+(busy?" busy":"")+'"><span class="pn" title="'+esc(p.cmd||"")+'">'+esc(p.name)+'</span>'+
+          '<span class="pp">'+(p.n>1? "×"+p.n : "#"+p.pid)+'</span>'+
+          '<span class="pc"><b>'+p.cpu.toFixed(1)+'%</b> <span class="pm">'+p.mem.toFixed(1)+'% mem</span></span></div>';
+      }).join("") : '<div class="empty">'+(off?"Offline — no process list.":"Nothing running.")+'</div>')+'</div></div>';
+  }
+
+  // Live view. Same visibility rule as desk power — hidden when the box is
+  // offline, because offering a viewer for a machine that cannot answer is worse
+  // than omitting it. Hidden too on the VPS tab: it has no screen and no phone.
+  //
+  // These open OUT of the Mini App rather than embedding an iframe. noVNC wants
+  // the whole viewport and grabs the pointer, both of which fight a Telegram
+  // sheet you are also trying to scroll; and TG.openLink hands the URL to the
+  // system browser, which is the thing that is actually on the tailnet.
+  // Rebuilt on every 7s hardware poll along with the rest of the card, so the
+  // frame is carried in MIR rather than read back off the DOM — otherwise each
+  // poll would blank the picture and the feed would visibly stutter on a timer
+  // that has nothing to do with it.
+  var MIR={ src:"desktop", on:false, url:"", busy:false, fail:0, timer:null, started:0, note:"", full:false };
+
+  var ICO_EXP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H3v5"/><path d="M16 3h5v5"/><path d="M8 21H3v-5"/><path d="M16 21h5v-5"/></svg>';
+  var ICO_X='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+  // Built once and parked on <body>, not inside the machine card: the card is
+  // rebuilt from innerHTML every 7s and an overlay living in it would be torn out
+  // from under you mid-watch.
+  function mirFullEl(){
+    var el=document.getElementById("mirfull");
+    if(el) return el;
+    el=document.createElement("div"); el.id="mirfull"; el.className="mfull"; el.hidden=true;
+    el.innerHTML='<div class="ftop"><span class="fttl"></span>'+
+      '<button type="button" class="fclose" data-mclose="1">'+ICO_X+'Close</button></div>'+
+      '<button type="button" class="fstage" data-mtoggle="1"><img alt="Live screen"><span class="fhint"></span></button>';
+    document.body.appendChild(el);
+    el.addEventListener("click", function(ev){
+      if(ev.target.closest("[data-mclose]")){ haptic("light"); return mirFullClose(); }
+      if(ev.target.closest("[data-mtoggle]")){ haptic("light"); return MIR.on? mirStop("paused") : mirStart(); }
+    });
+    return el;
+  }
+  function mirFullOpen(){
+    var el=mirFullEl(); el.hidden=false; MIR.full=true;
+    // Opening it is an interaction, so the 5-minute idle stop starts again here —
+    // otherwise a watch begun 4 minutes into a session dies almost immediately.
+    MIR.started=Date.now();
+    if(!MIR.on) mirStart(); else mirPaint();
+  }
+  function mirFullClose(){
+    var el=document.getElementById("mirfull"); if(el) el.hidden=true;
+    MIR.full=false; mirPaint();
+  }
+  document.addEventListener("keydown", function(e){ if(e.key==="Escape" && MIR.full) mirFullClose(); });
+
+  function hwMirror(m, off){
+    if(off || !m.mirrors) return "";
+    var st = MIR.on ? (MIR.fail? "err" : "live") : "";
+    var label = MIR.on ? (MIR.fail? "no frame" : "live") : (MIR.note || "paused");
+    var srcb=function(k,l){ return '<button type="button" class="msrcb'+(MIR.src===k?" on":"")+
+      '" data-msrc="'+k+'">'+l+'</button>'; };
+    return '<div class="hwmir" style="position:relative">'+
+      '<div class="mh"><span class="mk">live view</span>'+
+        '<span class="mstat '+st+'"><span class="sd"></span>'+esc(label)+'</span></div>'+
+      '<div class="msrc">'+srcb("desktop","Desktop")+srcb("phone","Phone")+'</div>'+
+      '<button type="button" class="mstage src-'+MIR.src+(MIR.url?" playing":"")+'" data-mstage="1">'+
+        (MIR.url? '<img src="'+MIR.url+'" alt="Live '+esc(MIR.src)+' screen">' : "")+
+        '<span class="mhint">'+esc(MIR.on? "Starting…" : (MIR.note || "Tap to watch"))+'</span>'+
+      '</button>'+
+      // Only offered once there is something to enlarge; expanding an empty stage
+      // just puts the same "tap to watch" on a bigger black rectangle.
+      (MIR.url? '<button type="button" class="mexp" data-mexpand="1" aria-label="Fullscreen">'+ICO_EXP+'</button>' : "")+
+      '</div>';
+  }
+
+  // Only paint the status/frame, not the whole card: a full renderHardware on every
+  // frame would rebuild four stat tiles and a process list once a second.
+  function mirPaint(){
+    var wrap=document.querySelector(".hwmir"); if(!wrap) return;
+    var stat=wrap.querySelector(".mstat"), stage=wrap.querySelector(".mstage");
+    stat.className="mstat "+(MIR.on? (MIR.fail? "err":"live") : "");
+    stat.innerHTML='<span class="sd"></span>'+esc(MIR.on? (MIR.fail? "no frame":"live") : (MIR.note||"paused"));
+    stage.classList.toggle("playing", !!MIR.url);
+    stage.classList.toggle("src-phone", MIR.src==="phone");
+    stage.classList.toggle("src-desktop", MIR.src==="desktop");
+    var img=stage.querySelector("img");
+    if(MIR.url){
+      if(!img){ img=document.createElement("img"); img.alt="Live screen"; stage.insertBefore(img, stage.firstChild); }
+      if(img.getAttribute("src")!==MIR.url) img.setAttribute("src", MIR.url);
+    } else if(img){
+      img.remove();                            // no frame for THIS source: show none
+    }
+    var hint=stage.querySelector(".mhint");
+    if(hint) hint.textContent = MIR.on? "Starting…" : (MIR.note || "Tap to watch");
+
+    var f=document.getElementById("mirfull");
+    if(f && !f.hidden){
+      f.querySelector(".fttl").textContent=(MIR.src==="phone"? "Phone":"Desktop")+" · "+
+        (MIR.on? (MIR.fail? "no frame":"live") : (MIR.note||"paused"));
+      var fi=f.querySelector("img");
+      if(MIR.url){ fi.style.display=""; if(fi.getAttribute("src")!==MIR.url) fi.setAttribute("src",MIR.url); }
+      else fi.style.display="none";
+      f.querySelector(".fhint").textContent = MIR.url? "" : (MIR.on? "Starting…" : (MIR.note||"Tap to watch"));
+    }
+  }
+
+  // Stop conditions are all "nobody is looking": another page, another machine tab,
+  // the app in the background. Each one would otherwise keep a 2-core laptop
+  // grabbing and JPEG-encoding its own screen for an audience of no one.
+  function mirShouldRun(){
+    if(!MIR.on) return false;
+    if(document.hidden) return false;
+    if(HW.sel!=="machine") return false;
+    // Ask the nav which page is showing, NOT the panel's hidden attribute. The
+    // pager is a horizontal scroller and every panel carries `display:flex
+    // !important`, so #view-out keeps the `hidden` it was authored with even while
+    // it is the page you are looking at. Testing that attribute meant this always
+    // read "not on screen", so the feed stopped itself on the first tick and no
+    // amount of tapping could start it.
+    return outActive();
+  }
+
+  function mirStop(note){
+    MIR.on=false; MIR.note=note||""; MIR.busy=false;
+    if(MIR.timer){ clearInterval(MIR.timer); MIR.timer=null; }
+    mirPaint();
+  }
+
+  function mirStart(){
+    MIR.on=true; MIR.fail=0; MIR.note=""; MIR.started=Date.now();
+    if(!MIR.timer) MIR.timer=setInterval(mirTick, 1200);
+    mirPaint(); mirTick();
+  }
+
+  function mirTick(){
+    if(!mirShouldRun()){ if(MIR.on) mirStop("paused"); return; }
+    // A feed nobody has touched for five minutes is a forgotten tab, not a watch.
+    if(Date.now()-MIR.started > 300000) return mirStop("paused — tap to resume");
+    if(MIR.busy) return;
+    MIR.busy=true;
+    // Remember which source THIS request was for. Switching sources mid-flight is
+    // easy to do (the buttons sit right there) and the reply that was already on
+    // its way would otherwise paint the laptop's desktop into a stage labelled
+    // Phone — a picture of the wrong machine is worse than no picture.
+    var want=MIR.src;
+    fetch("/api/mirror?src="+want, { headers: tgHeaders(), cache:"no-store" })
+      .then(function(r){
+        if(r.status===409) return r.json().then(function(j){ var e=new Error("hold"); e.hold=j.error||"held"; throw e; });
+        if(!r.ok) throw new Error(r.status);
+        return r.blob();
+      })
+      .then(function(b){
+        if(want!==MIR.src) return;            // answer for a source we left
+        var old=MIR.url;
+        MIR.url=URL.createObjectURL(b);
+        // Revoke only AFTER the new one is in place, or the <img> briefly points at
+        // a URL that no longer resolves and the stage flashes empty.
+        if(old) setTimeout(function(){ URL.revokeObjectURL(old); }, 60);
+        MIR.fail=0; mirPaint();
+      })
+      .catch(function(e){
+        if(want!==MIR.src) return;            // ditto for its failures
+        // A refusal is not a hiccup — the server is telling us not to retry, so
+        // say what it said instead of counting to three and blaming the laptop.
+        if(e && e.hold) return mirStop(e.hold);
+        MIR.fail++;
+        // Three misses is a real fault, not a hiccup on a laptop that was asleep.
+        if(MIR.fail>=3) return mirStop("couldn't reach the screen");
+        mirPaint();
+      })
+      .then(function(){ MIR.busy=false; });
+  }
+
+  document.addEventListener("visibilitychange", function(){ if(document.hidden && MIR.on) mirStop("paused"); });
+
+  // Desk power. The button is labelled with the ACTION it performs, not the state
+  // it is in — "Turn off" next to a green dot is unambiguous in a way that a
+  // switch graphic on a phone screen, six feet from the actual desk, is not.
+  // Hidden when the box is offline: offering a control that cannot reach anything
+  // is worse than omitting it.
+  function hwDesk(m, off){
+    if(off || !m.desk) return "";
+    var on = m.desk.state !== "off";
+    return '<div class="hwdesk">'+
+      '<div class="dinfo"><span class="dk">desk power</span>'+
+        '<div class="dstate"><span class="dd '+(on?"on":"")+'"></span>'+
+        '<span>'+(on? "Screen &amp; peripherals on" : "Screen &amp; peripherals off")+'</span></div></div>'+
+      '<button type="button" class="dbtn'+(on?"":" wake")+'" data-desk="'+(on?"off":"on")+'">'+
+        (on? "Turn off" : "Turn on")+'</button></div>';
+  }
+
+  var hwCol=function(html){ return '<div style="display:flex;flex-direction:column;gap:11px">'+html+'</div>'; };
+
+  function renderHardware(hwd){
+    var box=$("#hwbox"); if(!box) return;
+    LAST_HW=hwd;
+    var machines=(hwd&&hwd.machines)||[];
+    if(!machines.length){ box.innerHTML='<div class="bizloading">'+esc((hwd&&hwd.error)||"No machine telemetry yet.")+'</div>';
+      $("#hwbox2").innerHTML=""; $("#hwtabs").innerHTML=""; $("#hwsub").textContent="no machines reporting"; return; }
+
+    // Default to whichever box is in trouble, else the first (the VPS). Only on the
+    // first render — re-picking every 7s would yank the card out from under a tap.
+    if(HW.sel==null || !machines.some(function(x){ return x.name===HW.sel; })){
+      var bad=machines.filter(function(x){ return !x.online || (x.flags||[]).some(function(f){ return f.level==="crit"; }); })[0];
+      HW.sel=(bad||machines[0]).name;
+      HH.machine=HW.sel;
+    }
+    var m=machines.filter(function(x){ return x.name===HW.sel; })[0];
+
+    // Tabs carry their own health dot: the machine you are NOT looking at still
+    // has to be able to shout.
+    $("#hwtabs").innerHTML=machines.map(function(x){
+      var d=!x.online? "down" : (x.flags||[]).some(function(f){ return f.level==="crit"; })? "down"
+        : (x.stale||(x.flags||[]).some(function(f){ return f.level==="warn"; }))? "warn" : "up";
+      return '<button type="button" class="hwtab'+(x.name===HW.sel?" on":"")+'" data-machine="'+esc(x.name)+'">'+
+        '<span class="td '+d+'"></span>'+esc(x.label||x.name)+'</button>';
+    }).join("");
+
+    var down=machines.filter(function(x){ return !x.online; }).length;
+    var stale=machines.filter(function(x){ return x.online&&x.stale; }).length;
+    $("#hwsub").textContent = machines.length+" machines · "+
+      (down? down+" offline" : stale? stale+" stale" : "all reporting");
+
+    // The two boxes ask different questions, so they get different cards — a
+    // shared one would mean four tiles that are half blank on each.
+    if(m.name==="vps") renderVpsCard(m); else renderMintCard(m);
+    $("#hwcost").hidden = m.name!=="machine";
+    $("#hwsubs").hidden = m.name!=="vps";
+    HH.live=m;
+    if(m.name==="machine") renderHwCost(); else renderVpsSubs(m);
+  }
+
+  // ---------- the VPS card ----------
+  // Same skeleton as the laptop, different four numbers. No temperature (a KVM
+  // guest has no sensor and nothing to govern with one) and no wattage (the
+  // electricity is Hostinger's) — transfer allowance and service health take the
+  // two slots, because those are the limits that actually bite on this box.
+  function renderVpsCard(m){
+    var mem=m.mem||{}, disk=(m.disks||[])[0]||{}, net=m.net||null;
+    var cpuPct=(m.cpu&&m.cpu.pct!=null)?m.cpu.pct:null;
+    var nb=net? band(net.pct,60,85) : "";
+    var stats='<div class="hwstat">'+
+      hwTile("cpu", cpuPct!=null?band(cpuPct,70,90):"", (cpuPct!=null?Math.round(cpuPct):"—"), "%",
+        "CPU"+(m.cpu&&m.cpu.load?" · load "+m.cpu.load[0].toFixed(2):""),
+        cpuPct!=null?Math.round(cpuPct):null, cpuPct!=null?band(cpuPct,70,90):"")+
+      hwTile("mem", mem.pct!=null?band(mem.pct,82,92):"", (mem.pct!=null?Math.round(mem.pct):"—"), "%",
+        "RAM"+(mem.total?" · "+gbs(mem.total)+"GB":""),
+        mem.pct!=null?Math.round(mem.pct):null, mem.pct!=null?band(mem.pct,82,92):"")+
+      hwTile("disk", disk.pct!=null?band(disk.pct,80,92):"good", (disk.avail!=null?gbs(disk.avail):"—"), "GB",
+        "free"+(disk.pct!=null?" · "+Math.round(disk.pct)+"% used":""),
+        disk.pct!=null?Math.round(disk.pct):null, disk.pct!=null?band(disk.pct,80,92):"")+
+      // Transfer is metered monthly and the allowance is huge, so the honest tile is
+      // "how much of it have we spent", not a live speedometer.
+      hwTile("net", nb, (net? bytesH(net.monthUsed).split(" ")[0] : "—"), (net? bytesH(net.monthUsed).split(" ")[1] : ""),
+        net? "used of "+net.quotaTB+"TB"+(net.partial? " · part month" : "") : "no counter",
+        net? Math.max(1,Math.min(100,Math.round(net.pct))) : null, nb)+
+    '</div>';
+
+    var spec=[];
+    if(m.cpu&&m.cpu.threads) spec.push(m.cpu.threads+" vCPU"+(m.cpu.model? " · "+m.cpu.model.replace(/\(R\)|\(TM\)|Processor/g,"").replace(/\s+/g," ").trim() : ""));
+    if(m.uptimeSec!=null) spec.push("up "+dur(m.uptimeSec));
+    if(m.os) spec.push(m.os);
+    if(m.host) spec.push(m.host);
+    var specLine=spec.length? '<div style="font-size:10.5px;color:var(--ink-mut);padding:0 4px;line-height:1.5">'+esc(spec.join(" · "))+'</div>' : '';
+
+    // Services: the VPS equivalent of the laptop's job list, and the more important
+    // half of this card. Everything green is one line; anything not is a row each,
+    // with the fix attached, because that is the only reason to be reading this.
+    var svc=m.services||{};
+    var svcHtml='<div class="log"><div class="lh"><span class="d '+((svc.down||[]).length?"r":"g")+'"></span>'+
+      '<span class="ttl">services · '+(svc.total? svc.up+"/"+svc.total+" passing" : "no report")+'</span></div><div class="body">';
+    if((svc.down||[]).length){
+      svcHtml+=svc.down.map(function(s){
+        return '<div class="procrow"><span class="pn" style="color:var(--danger)">'+esc(s.label)+'</span>'+
+          '<span class="pc"><span class="pm">'+esc(s.state)+'</span></span></div>'+
+          (s.fix?'<div style="font-size:10px;color:var(--ink-mut);padding:0 0 4px;line-height:1.4">'+esc(s.fix)+'</div>':'');
+      }).join("");
+    } else if(svc.total){
+      svcHtml+='<div class="svcline"><span class="sn">Every check green — live services, cron freshness and the standing flags.'+
+        (svc.unknown? " "+svc.unknown+" job"+(svc.unknown>1?"s have":" has")+" never written a log, so nothing is known about "+(svc.unknown>1?"them":"it")+" yet." : "")+
+        '</span><span class="sc">'+svc.up+' ✓</span></div>';
+    } else {
+      svcHtml+='<div class="empty">'+esc(svc.error||"The hourly watchdog has not reported yet.")+'</div>';
+    }
+    // The watchdog runs hourly, so its verdict is always a little old — say how old
+    // rather than letting the card imply it was checked this second.
+    if(svc.at) svcHtml+='<div style="font-size:10px;color:var(--ink-mut);padding:4px 0 0;line-height:1.4">'+
+      'system-health last ran '+(svc.ageH<1? Math.round(svc.ageH*60)+"m" : svc.ageH+"h")+' ago'+(svc.stale?" — overdue, check its cron":"")+'</div>';
+    svcHtml+='</div></div>';
+
+    $("#hwbox").innerHTML=hwCol(hwHead(m)+hwRec(m)+stats);
+    $("#hwbox2").innerHTML=hwCol(specLine+hwFlags(m,false)+svcHtml+hwProcs(m,false));
+  }
+
+  // ---------- the subscription strip (VPS only) ----------
+  // Two clocks that run out: the hosting bill, and the rolling Claude window every
+  // automation on this box spends from. The Claude one is recomputed here rather
+  // than trusted from the probe — it is a countdown, and a two-minute-old countdown
+  // is wrong by two minutes.
+  function renderVpsSubs(m){
+    var strip=$("#hwsubs"); if(!strip) return;
+    var subs=(m.subscriptions||[]).filter(function(s){ return s.renewsOn || s.amount; });
+    var html="";
+    subs.slice(0,2).forEach(function(s){
+      var v, cls="", sub;
+      if(s.renewsOn==null){
+        // Kept on the strip rather than hidden: an unknown renewal date is itself
+        // worth seeing, and a missing pane would just look like a plan we don't pay for.
+        v="not set"; cls="soon";
+        sub=(s.amount? s.amount+" · ":"")+"no renewal date recorded";
+      } else {
+        var d=s.daysLeft;
+        v=d<=0? "today" : d+(d===1?" day":" days");
+        cls=d<=3? "soon":"";
+        var when=new Date(s.renewsOn+"T00:00:00Z");
+        sub=(s.amount? s.amount+" · ":"")+"renews "+when.getUTCDate()+" "+
+          ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][when.getUTCMonth()]+
+          (s.estimated? ' <span class="est">est</span>' : "");
+      }
+      html+='<div class="hs" title="'+esc(s.detail||"")+'"><div class="hsk">'+esc(s.label)+'</div>'+
+        '<div class="hsv '+cls+'">'+esc(v)+'</div><div class="hss">'+sub+'</div></div>';
+    });
+    var w=m.claudeWindow;
+    if(w){
+      var left=Math.max(0,Math.round((Date.parse(w.resetsAt)-Date.now())/1000));
+      var t=new Date(w.resetsAt);
+      html+='<div class="hs"><div class="hsk">Claude window</div>'+
+        '<div class="hsv '+(left? "":"now")+'">'+(left? (left>=3600? Math.floor(left/3600)+"h "+Math.round(left%3600/60)+"m" : Math.round(left/60)+"m") : "fresh")+'</div>'+
+        '<div class="hss">'+(left? "resets "+String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0")
+          : "full 5-hour allowance available")+'</div></div>';
+    }
+    strip.innerHTML=html;
+    strip.hidden=!html;
+  }
+
+  // ---------- the Mint laptop card ----------
+  function renderMintCard(m){
+    var box=$("#hwbox");
+    var off=!m.online, stale=m.stale;
+
+    var head=hwHead(m);
+    var recHtml=hwRec(m);
 
     // stats — when offline, show the last known reading rather than blanks
     var src = off ? (m.last||{}) : m;
@@ -2455,12 +3086,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     var mem=src.mem||{}, disk=(src.disks||[])[0]||{};
     var cpuPct=(src.cpu&&src.cpu.pct!=null)?src.cpu.pct:null;
 
-    // Each tile is a button: tapping it opens its own history below the row.
-    var tile=function(key,cls,val,unit,label,barPct,barCls){
-      return '<button type="button" class="hb'+(HH.metric===key?" sel":"")+'" data-metric="'+key+'">'+
-        '<div class="hv '+cls+'">'+val+'<small>'+unit+'</small></div><div class="hk">'+label+'</div>'+
-        (barPct!=null?'<div class="hwbar"><i class="'+(barCls||"")+'" style="width:'+barPct+'%"></i></div>':'')+'</button>';
-    };
+    var tile=hwTile;
     var stats='<div class="hwstat">'+
       // Headroom is the actionable number; the 100°C limit is only interesting
       // once something is eating into it.
@@ -2487,41 +3113,8 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     if(m.os) spec.push(m.os);
     var specLine=spec.length? '<div style="font-size:10.5px;color:var(--ink-mut);padding:0 4px;line-height:1.5">'+esc(spec.join(" · "))+'</div>' : '';
 
-    // Flags: only things that need a decision get the full two-line treatment.
-    // The note tier (no battery, spinning HDD, stranded swap) is permanent
-    // standing context — true every day, actionable on none of them — so it
-    // collapses to one muted line instead of pushing live data off the screen.
-    var flags=(m.flags||[]).filter(function(f){ return !off || f.level==="crit"; });
-    var loud=flags.filter(function(f){ return f.level!=="note"; });
-    var notes=flags.filter(function(f){ return f.level==="note"; });
-    var flagHtml=loud.length? '<div class="hwflags">'+loud.map(function(f){
-      return '<div class="hwflag '+f.level+'"><span class="fi">'+esc(f.level)+'</span>'+
-        '<div><div class="fw">'+esc(f.what)+'</div><div class="fy">'+esc(f.why)+'</div></div></div>';
-    }).join("")+'</div>' : '';
-    if(notes.length){
-      flagHtml+='<div class="hwnotes"><span class="nk">standing</span>'+notes.map(function(f){
-        return '<span class="nn" title="'+esc(f.why)+'">'+esc(f.what)+'</span>';
-      }).join('<span class="nsep">·</span>')+'</div>';
-    }
-
-    // Processes, grouped by name. Chrome alone runs 5+ helper processes, and a
-    // list where the same word repeats six times answers "what is it doing"
-    // far worse than one row saying chrome is using 12% across 5 processes.
-    var procs=off? [] : (m.procs||[]);
-    var byName={};
-    procs.forEach(function(p){
-      var g=byName[p.name]||(byName[p.name]={name:p.name,cpu:0,mem:0,n:0,pid:p.pid,cmd:p.cmd});
-      g.cpu+=p.cpu; g.mem+=p.mem; g.n++;
-    });
-    var groups=Object.keys(byName).map(function(k){ return byName[k]; })
-      .sort(function(a,b){ return b.cpu-a.cpu || b.mem-a.mem; });
-    var procHtml='<div class="log"><div class="lh"><span class="d g"></span><span class="ttl">active processes</span></div>'+
-      '<div class="body">'+(groups.length? groups.map(function(p){
-        var busy=p.cpu>=5;
-        return '<div class="procrow'+(busy?" busy":"")+'"><span class="pn" title="'+esc(p.cmd||"")+'">'+esc(p.name)+'</span>'+
-          '<span class="pp">'+(p.n>1? "×"+p.n : "#"+p.pid)+'</span>'+
-          '<span class="pc"><b>'+p.cpu.toFixed(1)+'%</b> <span class="pm">'+p.mem.toFixed(1)+'% mem</span></span></div>';
-      }).join("") : '<div class="empty">'+(off?"Offline — no process list.":"Nothing running.")+'</div>')+'</div></div>';
+    var flagHtml=hwFlags(m,off);
+    var procHtml=hwProcs(m,off);
 
     // recent jobs
     var jobs=(m.queue&&m.queue.recent)||[];
@@ -2533,18 +3126,15 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
           (j.result?'<div style="font-size:10px;color:var(--ink-mut);padding:0 0 4px;line-height:1.4">'+esc(j.result)+'</div>':'');
       }).join("")+'</div></div>' : '';
 
-    var col=function(html){ return '<div style="display:flex;flex-direction:column;gap:11px">'+html+'</div>'; };
-    box.innerHTML=col(head+recHtml+stats);
-    $("#hwbox2").innerHTML=col(specLine+flagHtml+procHtml+jobHtml);
-
-    HH.live=m; renderHwCost();
+    box.innerHTML=hwCol(head+recHtml+stats+hwDesk(m,off)+hwMirror(m,off));
+    $("#hwbox2").innerHTML=hwCol(specLine+flagHtml+procHtml+jobHtml);
   }
 
   // ---------- hardware history + running cost ----------
   // The probe keeps 30 days of 2-minute samples; this is the task-manager view of
   // them. It is a second fetch, made only when the Hardware section is on screen,
   // so the 7s telemetry poll stays as small as it is.
-  var HH={ metric:null, range:"24h", data:null, live:null, loading:false, rate:null, timer:null };
+  var HH={ metric:null, range:"24h", data:null, live:null, loading:false, rate:null, timer:null, machine:"vps" };
   var RATE_KEY="deck.pencePerKwh";
   try{ var saved=localStorage.getItem(RATE_KEY); if(saved) HH.rate=Number(saved)||null; }catch(e){}
 
@@ -2565,7 +3155,27 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
                                 var lim=(HH.live&&HH.live.thermal&&HH.live.thermal.limits)||{pause:78};
                                 return Math.min(c, Math.max(60, lim.pause+8, Math.ceil((peak+8)/10)*10)); } },
     power:{ key:"watts", label:"power draw",  unit:"W",  dp:1, bottom:0, top:function(peak){ return Math.max(15, Math.ceil((peak*1.15)/5)*5); } },
+    // Network is bytes per second across four orders of magnitude — a fixed unit
+    // would read either "0.0 MB/s" all night or "1400000 B/s" during a scrape, so
+    // it picks its own and the axis is scaled to the window rather than to a cap.
+    net:  { key:"net",   label:"network",     unit:"B/s", dp:0, bottom:0,
+            top:function(peak){ return Math.max(1024, Math.ceil((peak*1.15)/1024)*1024); },
+            parts:function(v){ var u=rateUnit(v); return { v:u.v, u:u.u }; } },
   };
+  // One scale for a whole graph: picking per value would make the peak read smaller
+  // than the mean whenever they straddle a unit boundary.
+  function rateUnit(v){
+    if(v==null) return { v:"—", u:"" };
+    if(v>=1048576) return { v:(v/1048576).toFixed(1), u:"MB/s" };
+    if(v>=1024) return { v:(v/1024).toFixed(v>=102400?0:1), u:"KB/s" };
+    return { v:Math.round(v)+"", u:"B/s" };
+  }
+  /** A metric's value as text, honouring a metric's own formatter if it has one. */
+  function mfmt(M,v){
+    if(v==null) return "—";
+    if(M.parts){ var p=M.parts(v); return p.v+" "+p.u; }
+    return v.toFixed(M.dp)+M.unit;
+  }
   var RANGE_LABEL={ "1h":"last hour", "6h":"last 6 hours", "24h":"last 24 hours", "7d":"last 7 days", "30d":"last 30 days" };
   var RANGE_SHORT={ "1h":"1 hour", "6h":"6 hours", "24h":"24 hours", "7d":"7 days", "30d":"30 days" };
   function bucketLabel(sec){
@@ -2588,15 +3198,21 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   async function loadHwHistory(){
     if(HH.loading) return; HH.loading=true;
     try{
-      var r=await fetch("machine-history.json?range="+encodeURIComponent(HH.range),{cache:"no-store",headers:tgHeaders()});
-      if(r.ok){ HH.data=await r.json(); renderHwCost(); renderHwHist(); }
+      var want=HH.machine;
+      var r=await fetch("machine-history.json?range="+encodeURIComponent(HH.range)+"&machine="+encodeURIComponent(want),
+        {cache:"no-store",headers:tgHeaders()});
+      // A slow request for the box you have since tabbed away from must not land
+      // on top of the one you are looking at.
+      if(r.ok && want===HH.machine){ HH.data=await r.json(); renderHwCost(); renderHwHist(); }
     }catch(e){}
     HH.loading=false;
   }
 
   function renderHwCost(){
     var box=$("#hwcost"); if(!box) return;
-    var e=HH.data&&HH.data.energy;
+    // Only the laptop has a power bill. Guarding on the payload's own machine keeps
+    // a VPS history response from blanking the cost line while it is on screen.
+    var e=HH.data&&HH.data.machine!=="vps"&&HH.data.energy;
     if(!e||e.avgW==null){ box.hidden=true; return; }
     box.hidden=false;
     box.classList.toggle("sel", HH.metric==="power");
@@ -2702,7 +3318,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
         '<text class="hh-limt '+l.cls+'" x="3" y="'+(y(l.c)-3).toFixed(1)+'">'+l.c+'° '+l.label+'</text>';
     }).join("") : "";
 
-    var fmt=function(v){ return v==null? "—" : v.toFixed(M.dp)+M.unit; };
+    var fmt=function(v){ return mfmt(M,v); };
     // Headline is the live reading where there is one; the graph is the history.
     var liveV=null, L=HH.live;
     if(L&&L.online){
@@ -2711,10 +3327,12 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       else if(HH.metric==="disk") liveV=(L.disks||[])[0]&&L.disks[0].pct;
       else if(HH.metric==="power") liveV=L.power&&L.power.estimate&&L.power.estimate.watts;
       else if(HH.metric==="temp") liveV=(L.temps||[]).reduce(function(a,t){ return t.c>a?t.c:a; },0)||null;
+      else if(HH.metric==="net") liveV=L.net&&L.net.rxRate!=null? Math.round(L.net.rxRate+(L.net.txRate||0)) : null;
     }
-    var lastV=seen[seen.length-1];
-    $("#hhv").innerHTML=(liveV!=null?liveV:lastV).toFixed(M.dp)+'<small>'+M.unit+(liveV!=null?" now":" last")+'</small>';
-    $("#hhymax").textContent=top+M.unit; $("#hhymin").textContent=bot+M.unit;
+    var headV=(liveV!=null? liveV : seen[seen.length-1]);
+    var hp=M.parts? M.parts(headV) : { v:headV.toFixed(M.dp), u:M.unit };
+    $("#hhv").innerHTML=hp.v+'<small>'+hp.u+(liveV!=null?" now":" last")+'</small>';
+    $("#hhymax").textContent=mfmt(M,top); $("#hhymin").textContent=mfmt(M,bot);
     // Straight off the raw samples, so the footer does not inherit the bucketing.
     $("#hhmin").textContent=fmt(S?S.min:null); $("#hhavg").textContent=fmt(S?S.avg:null); $("#hhmax").textContent=fmt(S?S.max:null);
     $("#hhn").textContent=String(d.samples);
@@ -2733,9 +3351,17 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       note+=(e.kwh? e.kwh.toFixed(2)+" kWh over the "+RANGE_LABEL[HH.range]+" ≈ "+gbp(e.kwh*p/100)+" at "+p+"p (unit rate only). " : "")+
         "CPU draw is measured from its own energy counters; screen, disk, board and charger loss are a fixed model — call it ±2 W, not a meter reading.";
     }
+    if(HH.metric==="net"){
+      var n=d.net||{}, live=HH.live&&HH.live.net;
+      note+=(n.bytes? bytesH(n.bytes)+" moved in the "+RANGE_LABEL[HH.range]+
+        (n.rxBytes!=null? " ("+bytesH(n.rxBytes)+" in, "+bytesH(n.txBytes)+" out)" : "")+". " : "")+
+        (live? "That comes off a "+live.quotaTB+" TB monthly allowance; "+bytesH(live.monthUsed)+" of it is spent so far this month"+
+          (live.partial? ", though counting only started when this probe was installed, so the real figure is higher. "
+                       : ". ") : "");
+    }
     // "No samples" has two very different causes and they must not be conflated:
-    // the probe had not started recording yet, or the laptop was actually down.
-    var e2=d.energy||{}, span=d.to-d.from;
+    // the probe had not started recording yet, or the box was actually down.
+    var e2=d.energy||d.net||{}, span=d.to-d.from;
     var untracked=e2.since? Math.max(0,e2.since-d.from) : 0;
     var missing=Math.max(0, span-untracked-(e2.coveredSec||0));
     if(untracked>span*0.05) note+="History starts "+clockLabel(e2.since,"30d")+" — the shaded stretch before it is simply not recorded, not downtime. ";
@@ -2754,8 +3380,57 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     if(HH.metric && !HH.data) loadHwHistory();
   }
 
+  // Drive the laptop's screen + USB peripherals. Telemetry only refreshes every
+  // 2 minutes, so the card is repainted from what the server confirms rather than
+  // left showing a stale state until the next probe. Failure is shown on the
+  // button itself — a control that silently does nothing is the worst outcome
+  // when you are looking at a phone and not at the desk.
+  async function deskAction(btn){
+    var want=btn.dataset.desk, label=btn.textContent;
+    btn.disabled=true; btn.textContent="…"; haptic("medium");
+    var r=await sysPost("/api/desk",{ action:want });
+    btn.disabled=false;
+    if(!r||!r.ok){
+      btn.classList.add("fail");
+      btn.textContent=(r&&r.error)==="laptop unreachable"? "Unreachable" : "Failed";
+      setTimeout(function(){ btn.classList.remove("fail"); btn.textContent=label; },2200);
+      return;
+    }
+    if(LAST_HW){
+      var mm=(LAST_HW.machines||[]).filter(function(x){ return x.name==="machine"; })[0];
+      if(mm){ mm.desk=mm.desk||{}; mm.desk.state=r.state; }
+      renderHardware(LAST_HW);
+    }
+  }
+
   $("#hwbox").addEventListener("click",function(ev){
+    var d=ev.target.closest("[data-desk]"); if(d) return deskAction(d);
+    var ms=ev.target.closest("[data-msrc]");
+    if(ms){
+      if(ms.dataset.msrc!==MIR.src){
+        MIR.src=ms.dataset.msrc;
+        // Drop the old frame rather than leaving the laptop's desktop on screen
+        // under a button that now says Phone.
+        if(MIR.url){ URL.revokeObjectURL(MIR.url); MIR.url=""; }
+        haptic("light"); MIR.fail=0; MIR.started=Date.now();
+        renderHardware(LAST_HW); if(MIR.on) mirTick();
+      }
+      return;
+    }
+    var mx=ev.target.closest("[data-mexpand]");
+    if(mx){ haptic("light"); return mirFullOpen(); }
+    var mg=ev.target.closest("[data-mstage]");
+    if(mg){ haptic("light"); return MIR.on? mirStop("paused") : mirStart(); }
     var b=ev.target.closest(".hb"); if(b&&b.dataset.metric) selectHwMetric(b.dataset.metric);
+  });
+  // Switching box throws away the open graph rather than redrawing it with the other
+  // machine's numbers: "cpu" means something different on each, and a graph that
+  // silently changes subject under the same heading is worse than one that closes.
+  $("#hwtabs").addEventListener("click",function(ev){
+    var b=ev.target.closest(".hwtab"); if(!b||b.dataset.machine===HW.sel) return;
+    HW.sel=b.dataset.machine; HH.machine=HW.sel; HH.metric=null; HH.data=null;
+    haptic("light");
+    renderHardware(LAST_HW); renderHwHist(); loadHwHistory();
   });
   $("#hccost").addEventListener("click",function(){ selectHwMetric("power"); });
   $("#hhranges").addEventListener("click",function(ev){
@@ -2785,7 +3460,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       else{
         var pk=p[g.M.key+"Max"];
         $("#hhdot").setAttribute("cx",px); $("#hhdot").setAttribute("cy",g.y(v)); $("#hhdot").setAttribute("opacity","1");
-        tip.textContent=v.toFixed(g.M.dp)+g.M.unit+(pk!=null&&pk-v>=0.5? " · peak "+pk.toFixed(g.M.dp)+g.M.unit : "")+
+        tip.textContent=mfmt(g.M,v)+(pk!=null&&pk-v>=0.5? " · peak "+mfmt(g.M,pk) : "")+
           " · "+clockLabel(p.t,HH.range);
       }
       tip.style.left=(13+f*(r.width-26))+"px"; tip.style.top="14px"; tip.style.opacity="1";
@@ -3015,7 +3690,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   document.getElementById("neuronrobot").innerHTML = robot("neuron");
   renderNeuron();
   buildChips();
-  renderAgents(); renderCore(); renderTokens(); renderGraph(); renderMgr(); renderGStat(); loadBusinesses();
+  renderAgents(); renderCore(); renderDesk(); renderTokens(); renderGraph(); renderMgr(); renderGStat(); loadBusinesses();
   if(false){ renderApprovals([
     {id:"flip-float", summary:"Release a \u00a3300 float so Flip can buy the flagged iPhone 13 (est. +\u00a388 margin)."},
     {id:"sba-price", summary:"Approve the \u00a329/mo launch price for the SBA (sports-betting arb) subscription."}
