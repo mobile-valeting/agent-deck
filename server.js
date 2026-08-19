@@ -128,6 +128,38 @@ function proxyHealth() {
 // to be doing real work. `ageSec` lets the card show its own staleness instead.
 const MACHINE_TELEMETRY = process.env.MACHINE_TELEMETRY
   || '/opt/empire/automation-lab/data/machine/telemetry.json';
+
+// ---- Heavy lane (big-context OpenRouter models, run through the Mint) --------
+// Deliberately NOT one of WP_PROVIDERS: the pool spreads small jobs across eight
+// providers, this is the inverse shape — a handful of enormous requests against a
+// hard ~50/day account-wide request cap. It is reserved, not in the rotation, so
+// it gets its own card rather than a ninth row in the failover list.
+const HEAVY_TELEMETRY = process.env.HEAVY_TELEMETRY
+  || '/opt/empire/automation-lab/data/heavy/telemetry.json';
+const HEAVY_LADDER = [
+  { model: 'nvidia/nemotron-3-ultra-550b-a55b:free',  ctx: 1000000, note: '550B total · 55B active' },
+  { model: 'nvidia/nemotron-3-super-120b-a12b:free',  ctx:  262144, note: '120B total · 12B active' },
+  { model: 'dots-studio/dots-3-note-preview:free',    ctx:  512000, note: 'verbose reasoner' },
+  { model: 'z-ai/glm-5.2:free',                       ctx:  256000, note: 'flaky upstream · last' },
+];
+
+function buildHeavy() {
+  let t = {};
+  try { t = JSON.parse(fs.readFileSync(HEAVY_TELEMETRY, 'utf8')); } catch {}
+  const used  = Number(t.budgetUsed)  || 0;
+  const total = Number(t.budgetTotal) || 30;
+  return {
+    reachable: t.reachable !== false,
+    updatedAt: t.updatedAt || null,
+    ageSec: t.updatedAt ? Math.max(0, Math.round((Date.now() - new Date(t.updatedAt)) / 1000)) : null,
+    via: 'mint laptop (100.81.50.98)',
+    budgetUsed: used, budgetTotal: total, budgetLeft: Math.max(0, total - used),
+    todayOk: Number(t.todayOk) || 0, todayFail: Number(t.todayFail) || 0,
+    tokensIn: Number(t.tokensIn) || 0, tokensOut: Number(t.tokensOut) || 0,
+    ladder: HEAVY_LADDER, recent: Array.isArray(t.recent) ? t.recent : [],
+    reserved: true,   // not wired into the random-task rotation, by instruction
+  };
+}
 // The VPS probe is the same idea one box closer to home: it runs locally rather
 // than over SSH, but the deck still reads its FILE, so a card that is refreshing
 // every 7s never costs a `ps`, a `df` and a health lookup per refresh.
@@ -410,6 +442,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const data = buildOutsourced();
       data.proxy = { up: await proxyHealth(), host: '127.0.0.1', port: 8899, url: 'http://127.0.0.1:8899/v1' };
+      data.heavy = buildHeavy();
       // Hardware rides along on the view's existing 7s poll rather than adding a
       // second request from a phone on mobile data.
       data.hardware = buildHardware();

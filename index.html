@@ -1072,6 +1072,37 @@ svg.hh-svg{ width:100%; height:110px; display:block; overflow:visible; }
 .ofeedrow .ft{ margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--ink-mut); }
 .ofeedrow .fk{ font-family:var(--mono); font-size:10.5px; color:var(--ink-2); }
 
+
+/* ===== Heavy lane (reserved big-context models) =====
+   Amber, not cyan: the pool is abundant and automatic, this is scarce and manual. */
+.sec.c-amber h2::before{ background:var(--warn); box-shadow:0 0 8px rgba(255,194,71,.55); }
+.hvcard{ background:linear-gradient(180deg,rgba(255,194,71,.05),transparent 46%),var(--bg1); border:1px solid rgba(255,194,71,.22); border-radius:var(--r-ctl); padding:14px 15px; position:relative; overflow:hidden; box-shadow:var(--shadow); }
+.hvcard::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:3px; background:var(--warn); box-shadow:0 0 12px rgba(255,194,71,.45); }
+.hvcard.stale{ border-color:var(--border); opacity:.7; }
+.hvcard.stale::before{ background:var(--ink-mut); box-shadow:none; }
+.hvtop{ display:flex; align-items:center; gap:9px; }
+.hvtop .hvn{ font-size:14.5px; font-weight:700; letter-spacing:.2px; }
+.hvtop .hvtag{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.2px; text-transform:uppercase; padding:2.5px 7px; border-radius:999px; border:1px solid rgba(255,194,71,.35); color:var(--warn); background:var(--warn-sft); }
+.hvtop .hvtag.off{ color:var(--ink-mut); border-color:var(--border); background:var(--bg2); }
+.hvtop .hvvia{ margin-left:auto; font-family:var(--mono); font-size:10px; color:var(--ink-mut); }
+.hvbudget{ margin-top:11px; }
+.hvbl{ display:flex; align-items:baseline; gap:7px; }
+.hvbl b{ font-size:21px; font-weight:750; letter-spacing:-.5px; font-variant-numeric:tabular-nums; color:var(--warn); }
+.hvbl span{ font-family:var(--mono); font-size:9.5px; letter-spacing:1.3px; text-transform:uppercase; color:var(--ink-mut); }
+.hvbar{ height:6px; border-radius:3px; background:var(--bg3); margin-top:8px; overflow:hidden; display:flex; }
+.hvbar > i{ display:block; height:100%; background:linear-gradient(90deg,#c9922b,var(--warn)); box-shadow:0 0 8px rgba(255,194,71,.4); }
+.hvstats{ display:flex; gap:14px; margin-top:10px; flex-wrap:wrap; }
+.hvstats span{ font-size:11px; color:var(--ink-2); }
+.hvstats b{ font-family:var(--mono); color:var(--ink); font-variant-numeric:tabular-nums; }
+.hvnote{ font-size:10.5px; color:var(--ink-mut); margin-top:10px; line-height:1.5; border-top:1px solid var(--border); padding-top:9px; }
+.hvladder{ display:flex; flex-direction:column; gap:7px; margin-top:10px; }
+.hvrow{ display:flex; align-items:center; gap:9px; padding:8px 10px; background:var(--bg2); border:1px solid var(--border); border-radius:8px; }
+.hvrow.primary{ border-color:rgba(255,194,71,.3); }
+.hvrow .hvi{ font-family:var(--mono); font-size:9px; color:var(--ink-mut); width:14px; flex:0 0 auto; }
+.hvrow.primary .hvi{ color:var(--warn); }
+.hvrow .hvm{ font-family:var(--mono); font-size:10.5px; color:var(--ink-2); word-break:break-all; min-width:0; }
+.hvrow .hvc{ margin-left:auto; font-family:var(--mono); font-size:9.5px; color:var(--ink-mut); flex:0 0 auto; }
+
 /* ---- running / stop state = blood red (was cyan) ---- */
 .core.on .powerbtn::before{ background:conic-gradient(from 0deg, var(--danger), transparent 25%, var(--danger) 55%, transparent 78%, var(--danger)) !important; }
 .core.on .powerbtn .ring{ box-shadow:inset 0 0 0 1px rgba(207,22,38,.62), inset 0 0 26px rgba(207,22,38,.16), 0 0 30px rgba(207,22,38,.24) !important; }
@@ -1434,6 +1465,9 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
 
     <!-- proxy status -->
     <div class="card proxycard" id="oproxy"></div>
+
+    <div class="sec c-amber"><h2>Heavy lane</h2><span class="seclabel">RESERVED · BIG CONTEXT · NOT IN ROTATION</span></div>
+    <div id="ohvbox"></div>
 
     <div class="sec c-cyan"><h2>Providers</h2><span class="seclabel">FAILOVER ORDER · FREE TIER</span></div>
     <div id="oprovlist" class="oprovlist"><div class="bizloading">Loading…</div></div>
@@ -3565,6 +3599,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     // proxy
     var px=d.proxy||{up:false}; var pc=$("#oproxy"); pc.className="card proxycard "+(px.up?"up":"down");
     pc.innerHTML='<span class="pdot"></span><div><div class="ph">Router proxy '+(px.up?"live":"down")+'</div><div class="pu">'+esc(px.url||"http://127.0.0.1:8899/v1")+'</div></div><span class="pstat">'+(px.up?"online":"offline")+'</span>';
+    renderHeavy(d.heavy);
     // providers
     var maxTok=Math.max.apply(null,(d.providers||[]).map(function(p){return p.tokens;}).concat([1]));
     var tags={live:"LIVE",ready:"READY",error:"RATE-LIMIT",nokey:"NO KEY"};
@@ -3587,6 +3622,33 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
         '<span class="fk">'+(r.ok?fmt(r.tokens)+" tok":esc((r.error||"failed").slice(0,22)))+'</span>'+
         '<span class="ft">'+fmtClock((r.ts||"").replace(" ","T"))+'</span></div>';
     }).join(""); }
+  }
+
+  function renderHeavy(h){
+    var box=$("#ohvbox"); if(!box) return;
+    if(!h){ box.innerHTML='<div class="bizloading">Heavy lane not reporting.</div>'; return; }
+    var stale = (h.reachable===false) || (h.ageSec!=null && h.ageSec>1800);
+    var pct = h.budgetTotal ? Math.round((h.budgetUsed/h.budgetTotal)*100) : 0;
+    var ladder=(h.ladder||[]).map(function(m,i){
+      return '<div class="hvrow'+(i===0?' primary':'')+'"><span class="hvi">'+(i===0?'★':(i+1))+'</span>'+
+        '<span class="hvm">'+esc(m.model)+'</span>'+
+        '<span class="hvc">'+fmt(m.ctx)+' ctx</span></div>';
+    }).join("");
+    var last=(h.recent||[])[0];
+    box.innerHTML='<div class="hvcard'+(stale?' stale':'')+'">'+
+      '<div class="hvtop"><span class="hvn">Big-context lane</span>'+
+        '<span class="hvtag'+(stale?' off':'')+'">'+(stale?'STALE':'RESERVED')+'</span>'+
+        '<span class="hvvia">via '+esc(h.via||'mint')+'</span></div>'+
+      '<div class="hvbudget"><div class="hvbl"><b>'+h.budgetLeft+'</b><span>of '+h.budgetTotal+' requests left today</span></div>'+
+        '<div class="hvbar"><i style="width:'+pct+'%"></i></div></div>'+
+      '<div class="hvstats"><span>ok <b>'+fmt(h.todayOk)+'</b></span>'+
+        '<span>ctx in <b>'+fmt(h.tokensIn)+'</b></span>'+
+        '<span>out <b>'+fmt(h.tokensOut)+'</b></span>'+
+        (last?'<span>last <b>'+esc(String(last.sec||0))+'s</b></span>':'')+'</div>'+
+      '<div class="hvladder">'+ladder+'</div>'+
+      '<div class="hvnote">Billed per request, not per token — so this lane is for a few '+
+        'enormous jobs, never many small ones. Held out of the random-task rotation on purpose.</div>'+
+    '</div>';
   }
 
   async function loadBusinesses(){
