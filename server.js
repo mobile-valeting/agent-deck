@@ -86,13 +86,16 @@ const CT = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.cs
 // picture as `pool.py --status`, plus an hourly series for the live graph.
 const WP_PROVIDERS = [
   { name: 'nvidia',     key: 'NVIDIA_API_KEY',     modelEnv: 'NVIDIA_MODEL',     dflt: 'meta/llama-3.3-70b-instruct',          hint: 'free credits, then rate-limited' },
-  { name: 'groq',       key: 'GROQ_API_KEY',       modelEnv: 'GROQ_MODEL',       dflt: 'llama-3.3-70b-versatile',              hint: '~14.4k req/day · ~500k tok/day' },
+  { name: 'groq',       key: 'GROQ_API_KEY',       modelEnv: 'GROQ_MODEL',       dflt: 'openai/gpt-oss-120b',                  hint: '~1k req/day (gpt-oss-120b)' },
   { name: 'gemini',     key: 'GEMINI_API_KEY',     modelEnv: 'GEMINI_MODEL',     dflt: 'gemini-flash-latest',                  hint: '~200 req/day · 15 req/min' },
   { name: 'openrouter', key: 'OPENROUTER_API_KEY', modelEnv: 'OPENROUTER_MODEL', dflt: 'meta-llama/llama-3.3-70b-instruct:free', hint: '~50 req/day on :free models' },
   { name: 'cerebras',   key: 'CEREBRAS_API_KEY',   modelEnv: 'CEREBRAS_MODEL',   dflt: 'llama-3.3-70b',                        hint: '~14.4k req/day (free tier)' },
   { name: 'mistral',    key: 'MISTRAL_API_KEY',    modelEnv: 'MISTRAL_MODEL',    dflt: 'mistral-small-latest',                 hint: 'free tier · ~1 req/sec' },
   { name: 'sambanova',  key: 'SAMBANOVA_API_KEY',  modelEnv: 'SAMBANOVA_MODEL',  dflt: 'Meta-Llama-3.3-70B-Instruct',          hint: 'free tier · fast inference' },
   { name: 'cloudflare', key: 'CLOUDFLARE_API_TOKEN', modelEnv: 'CLOUDFLARE_MODEL', dflt: '@cf/meta/llama-3.3-70b-instruct-fp8-fast', hint: '~10k neurons/day (Workers AI)' },
+  // No account and no key at all — OVH_FREE is an on/off flag, never transmitted.
+  // The only lane here that cannot be rate-limited *away* by losing an account.
+  { name: 'ovh',        key: 'OVH_FREE',           modelEnv: 'OVH_MODEL',        dflt: 'Meta-Llama-3_3-70B-Instruct',              hint: 'no key, no account · per-IP limit · EU' },
 ];
 
 function parseEnvFile(file) {
