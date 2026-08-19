@@ -163,7 +163,7 @@ const VPS_HISTORY = process.env.VPS_HISTORY
 // has no temperature to read and no electricity bill of its own, and the laptop has
 // no transfer allowance to blow through.
 const HISTORY_SOURCES = {
-  machine: { file: MACHINE_HISTORY, series: [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['temp', 'k'], ['watts', 'w']] },
+  machine: { file: MACHINE_HISTORY, series: [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['temp', 'k'], ['watts', 'w'], ['batt', 'b']] },
   vps: { file: VPS_HISTORY, series: [['cpu', 'c'], ['mem', 'm'], ['disk', 'd'], ['net', 'n']] },
 };
 const RANGES = { '1h': 3600, '6h': 21600, '24h': 86400, '7d': 604800, '30d': 2592000 };
