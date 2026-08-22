@@ -1117,6 +1117,29 @@ svg.hh-svg{ width:100%; height:110px; display:block; overflow:visible; }
 .powerbtn .glyph{ width:34px !important; height:34px !important; }
 .powerbtn .core-state{ display:none !important; }
 .core{ padding:18px 18px 16px !important; }
+/* The phone, thrown up on the desk monitor. It rides beside the power button
+   rather than getting a card of its own: the screen and what is drawn on it are
+   one control area, and the mirror cannot outlive the screen. Absent — not
+   greyed — while the desk sleeps, because a dead switch invites a tap and then
+   needs a sentence to explain itself. */
+.phonetgl{ position:absolute; right:16px; top:50%; transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:7px; z-index:3; }
+.phonetgl[hidden]{ display:none; }
+.phonetgl .plbl{ font-family:var(--mono); font-size:8.5px; letter-spacing:1.4px;
+  text-transform:uppercase; color:var(--ink-mut); }
+.phonetgl .psw{ width:40px; height:24px; border-radius:999px; background:var(--bg3);
+  border:1px solid var(--border-2); position:relative; cursor:pointer;
+  transition:background .2s ease, border-color .2s ease, box-shadow .2s ease; }
+.phonetgl .psw .k{ position:absolute; top:2px; left:2px; width:18px; height:18px;
+  border-radius:50%; background:#8b95a1; box-shadow:0 1px 3px rgba(0,0,0,.5);
+  transition:transform .22s cubic-bezier(.32,.72,.35,1.2), background .2s ease; }
+.phonetgl .psw.on{ background:rgba(207,22,38,.26); border-color:rgba(207,22,38,.5);
+  box-shadow:0 0 11px rgba(207,22,38,.35); }
+.phonetgl .psw.on .k{ transform:translateX(16px); background:#ff3b4e; }
+.phonetgl .psw:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
+/* Starting the mirror is a 5-15s trip (push the scrcpy server, wait for a window),
+   so the switch has to look occupied rather than accept a second tap. */
+.phonetgl.busy{ opacity:.5; pointer-events:none; }
 .brand .mk{ background:transparent !important; border:none !important; box-shadow:none !important; overflow:visible !important; display:grid; place-items:center; }
 .atomlogo{ filter:drop-shadow(0 0 6px rgba(79,233,255,.85)); }
 .atomlogo .orbits{ transform-origin:24px 24px; animation:atomspin 9s linear infinite; }
@@ -1325,6 +1348,11 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       </span>
       <span class="core-state" id="corestate">TAP TO WAKE</span>
     </button>
+    <div class="phonetgl" id="phonetgl" hidden>
+      <span class="plbl">phone</span>
+      <div class="psw" id="phonesw" role="switch" aria-checked="false" tabindex="0"
+           aria-label="Mirror the phone on the desk screen"><span class="k"></span></div>
+    </div>
     <div class="sub" id="coresub">checking accessories…</div>
   </div>
 
@@ -1812,6 +1840,42 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     $("#corelbl").textContent = !deskKnown() ? "desk power" : on ? "desk awake" : "desk asleep";
     $("#corestate").textContent = !deskKnown() ? "NO LINK" : on ? "TAP TO SLEEP" : "TAP TO WAKE";
     $("#coresub").innerHTML = deskReport();
+    renderMirrorTgl();
+  }
+
+  // ---------- the phone, on the desk screen ----------
+  // Same switch the laptop enforces at its end: `phone-desk` refuses to start on a
+  // dark monitor and `desk off` kills it, so this cannot leave a phone held awake
+  // in front of a screen nobody is at.
+  var MIRRORBUSY = false;
+
+  function renderMirrorTgl(){
+    var wrap = $("#phonetgl"), sw = $("#phonesw"); if (!wrap || !sw) return;
+    var awake = deskKnown() && DESK.state !== "off";
+    wrap.hidden = !awake;
+    var on = awake && !!DESK.mirror;
+    sw.classList.toggle("on", on);
+    sw.setAttribute("aria-checked", on ? "true" : "false");
+    wrap.classList.toggle("busy", MIRRORBUSY);
+  }
+
+  async function mirrorToggle(){
+    if (MIRRORBUSY) return;
+    if (!deskKnown() || DESK.state === "off"){ toast("Wake the desk first", "info"); return; }
+    var prev = DESK.mirror ? 1 : 0, want = prev ? "off" : "on";
+    haptic("medium");
+    MIRRORBUSY = true; DESK.mirror = prev ? 0 : 1; renderMirrorTgl();
+    var r = await sysPost("/api/phone-desk", { action: want });
+    MIRRORBUSY = false;
+    if (!r || !r.ok){
+      DESK.mirror = prev; renderMirrorTgl();
+      // The laptop says WHY — low battery, desk asleep — so pass that through
+      // rather than flattening every refusal into "failed".
+      toast(r && r.error ? String(r.error) : "Mirror switch failed", "bad");
+      return;
+    }
+    DESK.mirror = r.mirror; renderMirrorTgl();
+    toast(r.mirror ? "Phone is on the desk screen" : "Phone mirror off", "ok");
   }
 
   function buildChips(){
@@ -1949,6 +2013,10 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     if (r.detail) DESK = Object.assign({}, DESK, r.detail);
     DESK.state = r.state; renderDesk();
   });
+
+  $("#phonesw").addEventListener("click", mirrorToggle);
+  $("#phonesw").addEventListener("keydown", function(e){
+    if (e.key==="Enter"||e.key===" "){ e.preventDefault(); mirrorToggle(); } });
 
   function atomToggle(){
     if (LIVE){ liveToggleAtom(); return; }
@@ -2102,7 +2170,11 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
     // Desk state rides this poll so the hero button is live on the home screen.
     // Null means the probe has not seen the laptop recently — the button says so
     // rather than offering a switch that cannot reach anything.
+    // Hold the mirror's local value through an in-flight toggle: this poll carries
+    // a probe reading that can predate the tap by up to two minutes.
+    var pendingMirror = (MIRRORBUSY && DESK) ? DESK.mirror : null;
     DESK = d.desk ? Object.assign({}, d.desk) : null;
+    if (DESK && pendingMirror !== null) DESK.mirror = pendingMirror;
     renderDesk();
 
     state.tokens = (d.tokens && d.tokens.total) || 0;

@@ -45,6 +45,10 @@ function verifyInitData(initData) {
   return { ok: true, user };
 }
 const mirrorInflight = { phone: null, desktop: null };
+// What the desk mirror was last SET to here, and when. The probe only refreshes
+// telemetry every two minutes, so without this a switch flipped 5 seconds ago
+// gets contradicted by a reading taken before it happened.
+let mirrorSet = { value: null, at: 0 };
 // On-demand phone mirror: the deck polls while you watch, and this stops scrcpy
 // once it has not been asked for a frame in a while. 12s is comfortably longer
 // than the 1.2s poll (so a slow frame never reaps a live view) and short enough
@@ -416,6 +420,8 @@ const server = http.createServer(async (req, res) => {
       try {
         const t = readTelemetry(MACHINE_TELEMETRY);
         d.desk = (t && t.online && !t.stale && t.desk) ? t.desk : null;
+        // A mirror switched after the probe last looked wins over the probe.
+        if (d.desk && mirrorSet.at && Date.parse(t.probedAt || 0) < mirrorSet.at) d.desk.mirror = mirrorSet.value;
       } catch { d.desk = null; }
       return sendJSON(res, 200, d);
     }
@@ -656,7 +662,11 @@ const server = http.createServer(async (req, res) => {
     // And it refuses below 20%: the whole failure was a mirror that kept drawing
     // while the battery keeper was already trying to charge. Starting it in that
     // state would just re-run the incident.
-    phone: `systemctl is-active --quiet phone-mirror || { `
+    // scrcpy 1.25 allows ONE connection to a device, and the desk mirror holds it
+    // when it is up. Fighting for it would tear the phone off the desk screen mid-
+    // use; saying so lets the deck point at the switch that is already showing it.
+    phone: `[ -e /tmp/phone-desk.on ] && { echo ONDESK; exit 0; }; `
+      + `systemctl is-active --quiet phone-mirror || { `
       + `L=$(adb -s 192.168.1.119:5555 shell dumpsys battery 2>/dev/null | tr -d '\r' | awk '/level:/{print $2}'); `
       // Fails CLOSED. An unreadable battery is not permission to start: on the day
       // this was written the read came back empty for a few seconds while the phone
@@ -689,6 +699,10 @@ const server = http.createServer(async (req, res) => {
     if (src === 'phone') phoneWantedAt = Date.now();
     const r = await mirrorInflight[src];
     if (!r.ok || !r.out) return sendJSON(res, 502, { error: 'no frame', detail: String(r.err || '').slice(0, 200) });
+    if (/^ONDESK/m.test(r.out.trim())) {
+      phoneWantedAt = 0;
+      return sendJSON(res, 409, { error: 'phone is on the desk screen — flip that switch off to watch it here' });
+    }
     // Told, not guessed: the laptop reports the level it refused at, so the deck
     // can say "phone at 8%" instead of a generic failure the user cannot act on.
     const low = /^LOWBATT:(\d+|\?)/m.exec(r.out.trim());
@@ -721,6 +735,41 @@ const server = http.createServer(async (req, res) => {
     try { const parsed = JSON.parse(r.out); state = parsed.state; return sendJSON(res, 200, { ok: true, action, state, detail: parsed }); }
     catch {}
     return sendJSON(res, 200, { ok: true, action, state });
+  }
+
+  // ---- Phone on the desk monitor --------------------------------------------
+  // The same P20 the deck can already watch inline, thrown up on the laptop's own
+  // screen instead — for when you are sitting at the desk and want the phone big,
+  // not a 360px frame on the phone you are holding.
+  //
+  // It rides the desk switch on purpose. The laptop refuses to start it while the
+  // monitor is dark, and `desk off` kills it, so the mirror can never outlive the
+  // screen it is drawn on. The deck hides the switch in that state too — this is
+  // the half that cannot be skipped by a stale page.
+  if (p === '/api/phone-desk' && req.method === 'POST') {
+    const a = auth(req); if (!a.ok) return sendJSON(res, 401, { error: a.reason });
+    let j = {}; try { j = JSON.parse(await readBody(req) || '{}'); } catch {}
+    const action = ['on', 'off', 'status'].includes(j.action) ? j.action : null;
+    if (!action) return sendJSON(res, 400, { error: 'action must be on|off|status' });
+    let mlib; try { mlib = require('/opt/empire/automation-lab/automations/machine/lib.js'); }
+    catch (e) { return sendJSON(res, 500, { error: 'machine lib unavailable' }); }
+    // Longer than the desk switch's 25s: starting the mirror pushes the scrcpy
+    // server to the phone and waits for a window, which is ~4-8s on a good day and
+    // twice that when the first attempt loses the socket race and retries.
+    const r = await mlib.sshAsync(`/usr/local/bin/phone-desk ${action}`, { timeout: 45000 });
+    if (!r.ok && !r.out) return sendJSON(res, 502, { error: 'laptop unreachable', detail: String(r.err || '').slice(0, 200) });
+    const out = String(r.out || '').trim();
+    // Told, not guessed — the laptop says WHY it refused, so the deck can put the
+    // actual reason under the switch instead of a generic failure.
+    const low = /^LOWBATT:(\d+|\?)/m.exec(out);
+    if (low) return sendJSON(res, 409, { error: low[1] === '?'
+      ? "can't read the phone's battery — not starting"
+      : `phone at ${low[1]}% — charging first` });
+    if (/^DESKASLEEP/m.test(out)) return sendJSON(res, 409, { error: 'desk is asleep' });
+    if (!/^(on|off)$/m.test(out)) return sendJSON(res, 502, { error: 'mirror did not start', detail: out.slice(0, 200) });
+    const mirror = /^on$/m.test(out) ? 1 : 0;
+    if (action !== 'status') mirrorSet = { value: mirror, at: Date.now() };
+    return sendJSON(res, 200, { ok: true, action, mirror });
   }
 
   // ---- Public lead capture (unauthenticated on purpose — fed by public venture
