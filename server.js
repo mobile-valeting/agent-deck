@@ -48,7 +48,7 @@ const mirrorInflight = { phone: null, desktop: null };
 // What the desk mirror was last SET to here, and when. The probe only refreshes
 // telemetry every two minutes, so without this a switch flipped 5 seconds ago
 // gets contradicted by a reading taken before it happened.
-let mirrorSet = { value: null, at: 0 };
+let mirrorSet = { value: null, link: null, at: 0 };
 // On-demand phone mirror: the deck polls while you watch, and this stops scrcpy
 // once it has not been asked for a frame in a while. 12s is comfortably longer
 // than the 1.2s poll (so a slow frame never reaps a live view) and short enough
@@ -421,7 +421,10 @@ const server = http.createServer(async (req, res) => {
         const t = readTelemetry(MACHINE_TELEMETRY);
         d.desk = (t && t.online && !t.stale && t.desk) ? t.desk : null;
         // A mirror switched after the probe last looked wins over the probe.
-        if (d.desk && mirrorSet.at && Date.parse(t.probedAt || 0) < mirrorSet.at) d.desk.mirror = mirrorSet.value;
+        if (d.desk && mirrorSet.at && Date.parse(t.probedAt || 0) < mirrorSet.at) {
+          d.desk.mirror = mirrorSet.value;
+          d.desk.mirrorLink = mirrorSet.link;
+        }
       } catch { d.desk = null; }
       return sendJSON(res, 200, d);
     }
@@ -766,10 +769,14 @@ const server = http.createServer(async (req, res) => {
       ? "can't read the phone's battery — not starting"
       : `phone at ${low[1]}% — charging first` });
     if (/^DESKASLEEP/m.test(out)) return sendJSON(res, 409, { error: 'desk is asleep' });
-    if (!/^(on|off)$/m.test(out)) return sendJSON(res, 502, { error: 'mirror did not start', detail: out.slice(0, 200) });
-    const mirror = /^on$/m.test(out) ? 1 : 0;
-    if (action !== 'status') mirrorSet = { value: mirror, at: Date.now() };
-    return sendJSON(res, 200, { ok: true, action, mirror });
+    if (/^NOPHONE/m.test(out)) return sendJSON(res, 409, { error: "can't reach the phone" });
+    if (!/^(on (usb|wifi)|off)$/m.test(out)) return sendJSON(res, 502, { error: 'mirror did not start', detail: out.slice(0, 200) });
+    const mirror = /^on /m.test(out) ? 1 : 0;
+    // Which transport it got is the difference between smooth and a slideshow, so
+    // the deck says so rather than leaving Tris to guess why it looks bad today.
+    const link = /^on usb/m.test(out) ? 'usb' : /^on wifi/m.test(out) ? 'wifi' : null;
+    if (action !== 'status') mirrorSet = { value: mirror, link, at: Date.now() };
+    return sendJSON(res, 200, { ok: true, action, mirror, link });
   }
 
   // ---- Public lead capture (unauthenticated on purpose — fed by public venture

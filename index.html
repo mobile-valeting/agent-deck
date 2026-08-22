@@ -1136,6 +1136,12 @@ svg.hh-svg{ width:100%; height:110px; display:block; overflow:visible; }
 .phonetgl .psw.on{ background:rgba(207,22,38,.26); border-color:rgba(207,22,38,.5);
   box-shadow:0 0 11px rgba(207,22,38,.35); }
 .phonetgl .psw.on .k{ transform:translateX(16px); background:#ff3b4e; }
+/* Amber when it fell back to wifi — it IS on, but it is the laggy path, and that
+   is worth seeing at a glance rather than after staring at a stuttering screen. */
+.phonetgl.wifi .psw.on{ background:rgba(255,194,71,.24); border-color:rgba(255,194,71,.45);
+  box-shadow:0 0 11px rgba(255,194,71,.3); }
+.phonetgl.wifi .psw.on .k{ background:var(--warn); }
+.phonetgl.wifi .plbl{ color:var(--warn); }
 .phonetgl .psw:focus-visible{ outline:2px solid var(--accent); outline-offset:2px; }
 /* Starting the mirror is a 5-15s trip (push the scrcpy server, wait for a window),
    so the switch has to look occupied rather than accept a second tap. */
@@ -1349,7 +1355,7 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       <span class="core-state" id="corestate">TAP TO WAKE</span>
     </button>
     <div class="phonetgl" id="phonetgl" hidden>
-      <span class="plbl">phone</span>
+      <span class="plbl" id="phonelbl">phone</span>
       <div class="psw" id="phonesw" role="switch" aria-checked="false" tabindex="0"
            aria-label="Mirror the phone on the desk screen"><span class="k"></span></div>
     </div>
@@ -1850,13 +1856,19 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
   var MIRRORBUSY = false;
 
   function renderMirrorTgl(){
-    var wrap = $("#phonetgl"), sw = $("#phonesw"); if (!wrap || !sw) return;
+    var wrap = $("#phonetgl"), sw = $("#phonesw"), lb = $("#phonelbl");
+    if (!wrap || !sw) return;
     var awake = deskKnown() && DESK.state !== "off";
     wrap.hidden = !awake;
     var on = awake && !!DESK.mirror;
     sw.classList.toggle("on", on);
     sw.setAttribute("aria-checked", on ? "true" : "false");
     wrap.classList.toggle("busy", MIRRORBUSY);
+    // Say which transport it caught. Over the cable it is smooth; over this
+    // house's one 2.4GHz band — which the laptop is also sharing — it is not, and
+    // "wifi" on the label is the difference between "it's broken" and "plug it in".
+    if (lb) lb.textContent = on && DESK.mirrorLink ? DESK.mirrorLink : "phone";
+    wrap.classList.toggle("wifi", on && DESK.mirrorLink === "wifi");
   }
 
   async function mirrorToggle(){
@@ -1874,8 +1886,10 @@ body.orbx-sheet-open .orbx-ring, body.orbx-sheet-open .orbx-face{ animation-play
       toast(r && r.error ? String(r.error) : "Mirror switch failed", "bad");
       return;
     }
-    DESK.mirror = r.mirror; renderMirrorTgl();
-    toast(r.mirror ? "Phone is on the desk screen" : "Phone mirror off", "ok");
+    DESK.mirror = r.mirror; DESK.mirrorLink = r.link || null; renderMirrorTgl();
+    toast(!r.mirror ? "Phone mirror off"
+      : r.link === "usb" ? "Phone on the desk screen — over the cable"
+      : "Phone on the desk screen — over wifi, expect lag", r.link === "wifi" ? "info" : "ok");
   }
 
   function buildChips(){
